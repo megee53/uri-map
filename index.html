@@ -25,7 +25,8 @@ button{cursor:pointer}
 
 /* 패널: 폰은 아래에서 올라오는 시트, 넓은 화면은 오른쪽 */
 .sheet{position:fixed;z-index:30;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -10px 30px -10px rgba(0,0,0,.35);padding:18px 18px calc(env(safe-area-inset-bottom) + 20px)}
-@media(min-width:820px){.sheet{left:auto;top:76px;right:10px;bottom:10px;width:420px;max-height:none;border-radius:18px}}
+@media(min-width:820px){.sheet{left:auto;top:76px;right:10px;bottom:10px;width:420px;max-height:none;border-radius:18px}body.panel-open .fab{right:446px}}
+@media(max-width:819px){body.panel-open .fab{display:none}}
 .sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 .sheet-head h2{font-size:24px;flex:1}
 .x{width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);font-size:20px;line-height:1}
@@ -166,7 +167,7 @@ let rows=[], me=null, channel=null;
 let editing=null, coords=null, pending=[], keep=[], removed=[], armed=null, armT=null;
 
 /* ── 패널 ── */
-function show(id){ for(const p of ['pForm','pView','pList']) $(p).classList.toggle('hidden', p!==id); $('bList').classList.toggle('on', id==='pList'); }
+function show(id){ for(const p of ['pForm','pView','pList']) $(p).classList.toggle('hidden', p!==id); document.body.classList.toggle('panel-open', !!id); $('bList').classList.toggle('on', id==='pList'); }
 function hideAll(){ show(null); }
 document.addEventListener('click', e => { if(e.target.closest('[data-close]')) hideAll(); });
 
