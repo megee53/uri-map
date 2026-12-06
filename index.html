@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261206-08">
+<meta name="app-version" content="20261206-09">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -287,10 +287,10 @@ async function initMap(){
   const pin='<svg xmlns="http://www.w3.org/2000/svg" width="30" height="42" viewBox="0 0 30 42"><path d="M15 1C7.3 1 1 7.2 1 14.9 1 25.5 15 41 15 41s14-15.5 14-26.1C29 7.2 22.7 1 15 1z" fill="#f29a3d" stroke="#c8640a" stroke-width="1.5"/><circle cx="15" cy="15" r="5.5" fill="#fff"/></svg>';
   wishImg=new kk.MarkerImage('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(pin),new kk.Size(30,42),{offset:new kk.Point(15,42)});
   // config.js의 ICONS에 내 아이콘 파일을 적으면 그 이미지로 핀을 그려요
-  const IC=C.ICONS||{}, W=+IC.width||52, H=+IC.height||50;
-  const mkImg=src=>new kk.MarkerImage(src,new kk.Size(W,H),{offset:new kk.Point(W/2,H)});
-  if(IC.visited) visitImg=mkImg(IC.visited);
-  if(IC.wish) wishImg=mkImg(IC.wish);
+  const IC=C.ICONS||{}, W=+IC.width||46, H=+IC.height||44, WS=+IC.wishScale||0.6;
+  const mkImg=(src,k)=>{ const w=Math.round(W*k), h=Math.round(H*k); return new kk.MarkerImage(src,new kk.Size(w,h),{offset:new kk.Point(Math.round(w/2),h)}); };
+  if(IC.visited) visitImg=mkImg(IC.visited,1);
+  if(IC.wish) wishImg=mkImg(IC.wish,WS);
   if(IC.visited||IC.wish){
     const lg=document.querySelector('.legend'), item=(src,color,label)=>src?`<span><img src="${esc(src)}" alt="" style="height:16px;vertical-align:-3px;margin-right:4px">${label}</span>`:`<span><i style="background:${color}"></i>${label}</span>`;
     lg.innerHTML=item(IC.visited,'#2a6df4','다녀온 곳')+item(IC.wish,'#f29a3d','가고 싶은 곳');
