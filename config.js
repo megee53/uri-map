@@ -9,5 +9,12 @@ window.CONFIG = {
     'rayeong0207@naver.com': '라영'
   },
 
+  ICONS: {
+    visited: 'pin-visited.png',
+    wish: 'pin-wish.png',
+    width: 36,
+    height: 44
+  },
+
   START: { lat: 37.5666, lng: 126.9784, level: 8 }
 };
