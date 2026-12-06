@@ -2,7 +2,7 @@
 <html lang="ko"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>우리가 간 곳</title>
+<title>라영모먼트</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -21,12 +21,24 @@ button{cursor:pointer}
 .bar h1{font-size:22px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar button{min-height:40px;padding:0 12px;border:0;border-radius:10px;background:rgba(255,255,255,.18);color:#fff;font-weight:500;font-size:14px;white-space:nowrap}
 .bar button.on{background:#fff;color:var(--redd)}
-.fab{position:fixed;z-index:20;right:16px;bottom:calc(env(safe-area-inset-bottom) + 18px);min-height:56px;padding:0 22px;border:0;border-radius:28px;background:var(--red);color:#fff;font-weight:700;font-size:16px;box-shadow:0 10px 24px -8px rgba(232,70,58,.7)}
+.fabs{position:fixed;z-index:20;right:14px;bottom:calc(env(safe-area-inset-bottom) + 18px);display:flex;gap:8px}
+.fab{min-height:52px;padding:0 16px;border:0;border-radius:26px;background:var(--red);color:#fff;font-weight:700;font-size:15px;white-space:nowrap;box-shadow:0 10px 24px -8px rgba(232,70,58,.7)}
+.fab.wish{background:#fff;color:#c8640a;border:2px solid #f29a3d;box-shadow:0 10px 24px -10px rgba(242,154,61,.8)}
+.legend{position:fixed;z-index:15;left:12px;top:calc(env(safe-area-inset-top) + 74px);background:#fff;border-radius:10px;padding:5px 10px;font-size:12px;box-shadow:0 4px 14px -6px rgba(0,0,0,.35);display:flex;gap:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.tabs{display:flex;gap:6px;margin:6px 0 10px}
+.tabs button{flex:1;min-height:42px;border:1.5px solid var(--line);background:#fff;border-radius:10px;font-size:14px;font-weight:500;padding:0 4px}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.gal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.gal button{padding:0;border:0;aspect-ratio:1;background:var(--soft);border-radius:6px;overflow:hidden}
+.gal img{width:100%;height:100%;object-fit:cover;display:block}
+.tag{display:inline-block;background:#fff1e0;color:#b65a00;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;margin-bottom:6px}
+.acts .went{background:#f29a3d;border-color:#f29a3d;color:#fff}
 
 /* 패널: 폰은 아래에서 올라오는 시트, 넓은 화면은 오른쪽 */
 .sheet{position:fixed;z-index:30;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -10px 30px -10px rgba(0,0,0,.35);padding:18px 18px calc(env(safe-area-inset-bottom) + 20px)}
-@media(min-width:820px){.sheet{left:auto;top:76px;right:10px;bottom:10px;width:420px;max-height:none;border-radius:18px}body.panel-open .fab{right:446px}}
-@media(max-width:819px){body.panel-open .fab{display:none}}
+@media(min-width:820px){.sheet{left:auto;top:76px;right:10px;bottom:10px;width:420px;max-height:none;border-radius:18px}body.panel-open .fabs{right:446px}}
+@media(max-width:819px){body.panel-open .fabs{display:none}}
 .sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 .sheet-head h2{font-size:24px;flex:1}
 .x{width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);font-size:20px;line-height:1}
@@ -91,11 +103,12 @@ input:focus,textarea:focus{outline:3px solid rgba(31,99,224,.25);border-color:va
 <div id="map"></div>
 
 <header class="bar">
-  <h1>우리가 간 곳</h1>
+  <h1>라영모먼트</h1>
   <button type="button" id="bList">모아보기</button>
-  <button type="button" id="bOut">로그아웃</button>
+  <button type="button" id="bMe">내 정보</button>
 </header>
-<button type="button" class="fab" id="bAdd">＋ 새 기록</button>
+<div class="fabs"><button type="button" class="fab wish" id="bWish">＋ 가고 싶은 곳</button><button type="button" class="fab" id="bAdd">＋ 새 기록</button></div>
+<div class="legend" aria-hidden="true"><span><i style="background:#2a6df4"></i>다녀온 곳</span><span><i style="background:#f29a3d"></i>가고 싶은 곳</span></div>
 
 <!-- 새 기록 / 수정 -->
 <section class="sheet hidden" id="pForm" aria-label="기록 입력">
@@ -107,7 +120,7 @@ input:focus,textarea:focus{outline:3px solid rgba(31,99,224,.25);border-color:va
     <label for="fAddr">주소</label>
     <input type="text" id="fAddr" placeholder="검색해서 고르거나 직접 입력" autocomplete="off">
     <div class="hint" id="fLoc"></div>
-    <label for="fDate">간 날짜</label><input type="date" id="fDate">
+    <div id="fDateBox"><label for="fDate">간 날짜</label><input type="date" id="fDate"></div>
     <label for="fMemo">메모</label><textarea id="fMemo" placeholder="뭐 먹었는지, 어땠는지"></textarea>
     <label>사진</label>
     <label class="pick"><input type="file" id="fFile" accept="image/*" multiple>＋ 사진 고르기 (여러 장 가능)</label>
@@ -123,14 +136,29 @@ input:focus,textarea:focus{outline:3px solid rgba(31,99,224,.25);border-color:va
 <!-- 모아보기 -->
 <section class="sheet hidden" id="pList" aria-label="모아보기">
   <div class="sheet-head"><h2>모아보기 <small id="lCount" style="font-family:'Noto Sans KR';font-size:14px;color:var(--mute)"></small></h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+  <div class="tabs"><button type="button" data-tab="visited" class="on">다녀온 곳</button><button type="button" data-tab="wish">가고 싶은 곳</button><button type="button" data-tab="photos">사진만</button></div>
   <input type="search" id="lQ" placeholder="상호명, 주소, 메모로 찾기">
   <div id="lBody"></div>
+</section>
+
+<!-- 내 정보 -->
+<section class="sheet hidden" id="pMe" aria-label="내 정보">
+  <div class="sheet-head"><h2>내 정보</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+  <p id="meWho" style="margin:4px 0 0;color:var(--mute)"></p>
+  <form id="pwf" novalidate>
+    <label for="pw1">새 비밀번호</label><input type="password" id="pw1" autocomplete="new-password" placeholder="6자 이상">
+    <label for="pw2">새 비밀번호 확인</label><input type="password" id="pw2" autocomplete="new-password">
+    <div class="btns"><button class="btn main" id="pwBtn" type="submit">비밀번호 바꾸기</button></div>
+    <p class="msg" id="pwMsg" role="status"></p>
+  </form>
+  <div class="btns" style="margin-top:24px"><button class="btn sub" type="button" id="bOut" style="flex:1">로그아웃</button></div>
+  <p class="hint">한 번 로그인하면 로그아웃하기 전까지 이 기기에서 계속 로그인돼 있어요.</p>
 </section>
 
 <!-- 로그인 -->
 <div class="login" id="login">
   <form id="lf" novalidate>
-    <h1>우리가 간 곳</h1>
+    <h1>라영모먼트</h1>
     <p style="color:var(--mute);margin:6px 0 4px">둘만 쓰는 장소 기록장이에요.</p>
     <label for="lEmail">이메일</label><input type="email" id="lEmail" autocomplete="username">
     <label for="lPw">비밀번호</label><input type="password" id="lPw" autocomplete="current-password">
@@ -164,10 +192,11 @@ const photoUrl = p => sb.storage.from('photos').getPublicUrl(p).data.publicUrl;
 
 let map=null, kk=null, geocoder=null, places=null, markers=new Map();
 let rows=[], me=null, channel=null;
+let formKind='visited', tab='visited', wishImg=null;
 let editing=null, coords=null, pending=[], keep=[], removed=[], armed=null, armT=null;
 
 /* ── 패널 ── */
-function show(id){ for(const p of ['pForm','pView','pList']) $(p).classList.toggle('hidden', p!==id); document.body.classList.toggle('panel-open', !!id); $('bList').classList.toggle('on', id==='pList'); }
+function show(id){ for(const p of ['pForm','pView','pList','pMe']) $(p).classList.toggle('hidden', p!==id); document.body.classList.toggle('panel-open', !!id); $('bList').classList.toggle('on', id==='pList'); }
 function hideAll(){ show(null); }
 document.addEventListener('click', e => { if(e.target.closest('[data-close]')) hideAll(); });
 
@@ -186,6 +215,8 @@ async function initMap(){
   kk=kakao.maps; const st=C.START||{lat:37.5666,lng:126.9784,level:8};
   map=new kk.Map($('map'),{center:new kk.LatLng(st.lat,st.lng),level:st.level||8});
   geocoder=new kk.services.Geocoder(); places=new kk.services.Places();
+  const pin='<svg xmlns="http://www.w3.org/2000/svg" width="30" height="42" viewBox="0 0 30 42"><path d="M15 1C7.3 1 1 7.2 1 14.9 1 25.5 15 41 15 41s14-15.5 14-26.1C29 7.2 22.7 1 15 1z" fill="#f29a3d" stroke="#c8640a" stroke-width="1.5"/><circle cx="15" cy="15" r="5.5" fill="#fff"/></svg>';
+  wishImg=new kk.MarkerImage('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(pin),new kk.Size(30,42),{offset:new kk.Point(15,42)});
   window.addEventListener('resize',()=>map.relayout());
   drawMarkers(true);
 }
@@ -199,7 +230,8 @@ function drawMarkers(fit){
   for(const r of rows){
     if(typeof r.lat!=='number'||typeof r.lng!=='number') continue;
     const pos=new kk.LatLng(r.lat,r.lng);
-    const mk=new kk.Marker({position:pos,title:String(r.name||''),map});
+    const opt={position:pos,title:String(r.name||''),map}; if(r.kind==='wish'&&wishImg){ opt.image=wishImg; opt.zIndex=1; } else opt.zIndex=2;
+    const mk=new kk.Marker(opt);
     kk.event.addListener(mk,'click',()=>openView(r.id,false));
     markers.set(r.id,mk); bounds.extend(pos); n++;
   }
@@ -230,18 +262,20 @@ function openView(id, pan, keepScroll){
     ? `https://map.kakao.com/link/map/${encodeURIComponent(r.name||'장소')},${r.lat},${r.lng}`
     : `https://map.kakao.com/link/search/${encodeURIComponent(r.address||r.name||'')}`;
   v.innerHTML=`<div class="sheet-head"><h2>${esc(r.name)}</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+  ${r.kind==='wish'?'<span class="tag">가고 싶은 곳</span>':''}
   ${ph.length?`<div class="strip${ph.length>1?' many':''}">${ph.map(p=>`<img src="${esc(photoUrl(p))}" alt="${esc(r.name)} 사진" loading="lazy" data-z>`).join('')}</div>`:''}
   <div class="meta">${fmt(r.visit_date)?`<span>${esc(fmt(r.visit_date))}</span>`:''}${r.created_by_email?`<span>${esc(nameOf(r.created_by_email))} 기록</span>`:''}${ph.length>1?`<span>사진 ${ph.length}장, 옆으로 넘겨보기</span>`:''}</div>
   ${r.address?`<div class="addr">${esc(r.address)}</div>`:''}
   ${typeof r.lat!=='number'?`<div class="hint">주소로 위치를 찾지 못해 지도에 핀이 없어요. 수정에서 주소를 고쳐주세요.</div>`:''}
   ${r.memo?`<p class="memo">${esc(r.memo)}</p>`:''}
-  <div class="acts"><a href="${esc(kakaoLink)}" target="_blank" rel="noopener">카카오맵에서 열기</a><button type="button" data-edit="${esc(r.id)}">수정</button><button type="button" class="del${armed===r.id?' on':''}" data-del="${esc(r.id)}">${armed===r.id?'한 번 더 누르면 삭제':'삭제'}</button></div>`;
+  <div class="acts">${r.kind==='wish'?`<button type="button" class="went" data-went="${esc(r.id)}">다녀왔어요</button>`:''}<a href="${esc(kakaoLink)}" target="_blank" rel="noopener">카카오맵에서 열기</a><button type="button" data-edit="${esc(r.id)}">수정</button><button type="button" class="del${armed===r.id?' on':''}" data-del="${esc(r.id)}">${armed===r.id?'한 번 더 누르면 삭제':'삭제'}</button></div>`;
   if(!keepScroll) v.scrollTop=0;
   show('pView');
 }
 $('pView').addEventListener('click', async e=>{
   const z=e.target.closest('[data-z]'); if(z){ $('lbImg').src=z.src; $('lb').classList.remove('hidden'); return; }
   const ed=e.target.closest('[data-edit]'); if(ed){ openForm(ed.dataset.edit); return; }
+  const wt=e.target.closest('[data-went]'); if(wt){ openForm(wt.dataset.went); setKind('visited'); $('fDate').value=today(); $('fTitle').textContent='다녀온 곳으로 옮기기'; setMsg('간 날짜와 사진을 넣고 저장하면 다녀온 곳으로 바뀌어요.'); return; }
   const dl=e.target.closest('[data-del]'); if(!dl) return;
   const id=dl.dataset.del; clearTimeout(armT);
   if(armed!==id){ armed=id; openView(id,false,true); armT=setTimeout(()=>{armed=null; if($('pView').dataset.id===id) openView(id,false,true);},4000); return; }
@@ -261,7 +295,8 @@ function drawThumbs(){
   $('fThumbs').innerHTML=keep.map((p,i)=>`<div><img src="${esc(photoUrl(p))}" alt=""><button type="button" data-k="${i}" aria-label="사진 빼기">×</button></div>`).join('')
    +pending.map((p,i)=>`<div><img src="${p.url}" alt=""><button type="button" data-p="${i}" aria-label="사진 빼기">×</button></div>`).join('');
 }
-function openForm(id){
+function setKind(k){ formKind=k; $('fDateBox').classList.toggle('hidden',k==='wish'); }
+function openForm(id,kind){
   pending.forEach(p=>URL.revokeObjectURL(p.url)); pending=[]; removed=[]; keep=[]; coords=null; editing=id||null;
   $('f').reset(); $('fResults').classList.add('hidden'); setMsg(''); setLoc('');
   if(editing){
@@ -269,11 +304,13 @@ function openForm(id){
     $('fName').value=r.name||''; $('fAddr').value=r.address||''; $('fDate').value=r.visit_date||today(); $('fMemo').value=r.memo||'';
     keep=[...(r.photos||[])];
     if(typeof r.lat==='number'){ coords={lat:r.lat,lng:r.lng,addr:r.address||''}; setLoc('지도 위치 확인됨',true); }
-    $('fTitle').textContent='기록 수정'; $('fSave').textContent='수정 저장';
-  } else { $('fDate').value=today(); $('fTitle').textContent='새 기록'; $('fSave').textContent='저장'; }
+    setKind(r.kind==='wish'?'wish':'visited');
+    $('fTitle').textContent=formKind==='wish'?'가고 싶은 곳 수정':'기록 수정'; $('fSave').textContent='수정 저장';
+  } else { setKind(kind==='wish'?'wish':'visited'); $('fDate').value=today(); $('fTitle').textContent=formKind==='wish'?'가고 싶은 곳':'새 기록'; $('fSave').textContent='저장'; }
   drawThumbs(); show('pForm'); $('pForm').scrollTop=0;
 }
-$('bAdd').addEventListener('click',()=>openForm(null));
+$('bAdd').addEventListener('click',()=>openForm(null,'visited'));
+$('bWish').addEventListener('click',()=>openForm(null,'wish'));
 
 // 상호명으로 장소 검색
 function searchPlace(){
@@ -347,7 +384,7 @@ $('f').addEventListener('submit',async e=>{
       if(error) throw error; ids.push(path);
     }
     setMsg('저장하는 중…');
-    const body={name,address:addr||null,lat:pos?pos.lat:null,lng:pos?pos.lng:null,visit_date:$('fDate').value||today(),memo:$('fMemo').value.trim()||null,photos:ids,updated_at:new Date().toISOString()};
+    const body={name,address:addr||null,lat:pos?pos.lat:null,lng:pos?pos.lng:null,kind:formKind,visit_date:formKind==='wish'?null:($('fDate').value||today()),memo:$('fMemo').value.trim()||null,photos:ids,updated_at:new Date().toISOString()};
     let saved;
     if(editing){ const {data,error}=await sb.from('visits').update(body).eq('id',editing).select().single(); if(error) throw error; saved=data; }
     else { const {data,error}=await sb.from('visits').insert({...body,created_by_email:me?me.email:null}).select().single(); if(error) throw error; saved=data; }
@@ -361,20 +398,43 @@ $('f').addEventListener('submit',async e=>{
 
 /* ── 모아보기 ── */
 let lq='';
+const dayOf=r=>r.visit_date||String(r.created_at||'').slice(0,10);
+function monthHead(m){ const [y,mo]=String(m).split('-'); return `<h3 class="month">${y&&mo?esc(y)+'년 '+(+mo)+'월':'날짜 없음'}</h3>`; }
+function card(r){
+  const p=(r.photos||[])[0];
+  const when=r.kind==='wish'?(r.created_at?'추가 '+fmt(String(r.created_at).slice(0,10)):''):fmt(r.visit_date);
+  return `<button type="button" class="card" data-open="${esc(r.id)}">${p?`<img src="${esc(photoUrl(p))}" alt="" loading="lazy">`:'<span class="noimg"></span>'}<span><b class="ct">${esc(r.name)}</b><span class="meta">${when?`<span>${esc(when)}</span>`:''}${r.created_by_email?`<span>${esc(nameOf(r.created_by_email))}</span>`:''}</span>${r.address?`<span class="addr" style="display:block">${esc(r.address)}</span>`:''}</span></button>`;
+}
 function renderList(){
-  const list=lq?rows.filter(r=>[r.name,r.address,r.memo].join(' ').toLowerCase().includes(lq)):rows;
-  $('lCount').textContent=rows.length?`${rows.length}곳`:'';
-  if(!rows.length){ $('lBody').innerHTML='<div class="empty">아직 기록이 없어요.<br>＋ 새 기록으로 첫 장소를 남겨보세요.</div>'; return; }
+  for(const b of document.querySelectorAll('[data-tab]')) b.classList.toggle('on',b.dataset.tab===tab);
+  const match=r=>!lq||[r.name,r.address,r.memo].join(' ').toLowerCase().includes(lq);
+  const visited=rows.filter(r=>r.kind!=='wish').sort((a,b)=>String(b.visit_date||'').localeCompare(String(a.visit_date||''))||String(b.created_at).localeCompare(String(a.created_at)));
+  const wish=rows.filter(r=>r.kind==='wish').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+  const base=tab==='wish'?wish:tab==='photos'?[...visited,...wish].filter(r=>(r.photos||[]).length).sort((a,b)=>dayOf(b).localeCompare(dayOf(a))):visited;
+  const list=base.filter(match);
+  const nPhotos=list.reduce((n,r)=>n+(r.photos||[]).length,0);
+  $('lCount').textContent=tab==='photos'?(nPhotos?`${nPhotos}장`:''):(base.length?`${base.length}곳`:'');
+  const emptyMsg=tab==='wish'?'아직 가고 싶은 곳이 없어요.<br>＋ 가고 싶은 곳으로 추가해 보세요.':tab==='photos'?'아직 올린 사진이 없어요.':'아직 기록이 없어요.<br>＋ 새 기록으로 첫 장소를 남겨보세요.';
+  if(!base.length){ $('lBody').innerHTML=`<div class="empty">${emptyMsg}</div>`; return; }
   if(!list.length){ $('lBody').innerHTML=`<div class="empty">‘${esc(lq)}’에 맞는 기록이 없어요.</div>`; return; }
-  let html='',cur=null;
-  for(const r of list){
-    const m=String(r.visit_date||'').slice(0,7);
-    if(m!==cur){ cur=m; const [y,mo]=m.split('-'); html+=`<h3 class="month">${y&&mo?esc(y)+'년 '+(+mo)+'월':'날짜 없음'}</h3>`; }
-    const p=(r.photos||[])[0];
-    html+=`<button type="button" class="card" data-open="${esc(r.id)}">${p?`<img src="${esc(photoUrl(p))}" alt="" loading="lazy">`:'<span class="noimg"></span>'}<span><b class="ct">${esc(r.name)}</b><span class="meta"><span>${esc(fmt(r.visit_date))}</span>${r.created_by_email?`<span>${esc(nameOf(r.created_by_email))}</span>`:''}</span>${r.address?`<span class="addr" style="display:block">${esc(r.address)}</span>`:''}</span></button>`;
+  let html='';
+  if(tab==='wish'){ html=list.map(card).join(''); }
+  else if(tab==='photos'){
+    let cur=null,grid='';
+    const flush=()=>{ if(grid) html+=`<div class="gal">${grid}</div>`; grid=''; };
+    for(const r of list){
+      const m=dayOf(r).slice(0,7);
+      if(m!==cur){ flush(); cur=m; html+=monthHead(m); }
+      grid+=(r.photos||[]).map(p=>`<button type="button" data-open="${esc(r.id)}" aria-label="${esc(r.name)}"><img src="${esc(photoUrl(p))}" alt="${esc(r.name)}" loading="lazy"></button>`).join('');
+    }
+    flush();
+  } else {
+    let cur=null;
+    for(const r of list){ const m=String(r.visit_date||'').slice(0,7); if(m!==cur){ cur=m; html+=monthHead(m); } html+=card(r); }
   }
   $('lBody').innerHTML=html;
 }
+document.querySelector('.tabs').addEventListener('click',e=>{ const b=e.target.closest('[data-tab]'); if(!b) return; tab=b.dataset.tab; renderList(); $('pList').scrollTop=0; });
 $('lQ').addEventListener('input',e=>{ lq=e.target.value.trim().toLowerCase(); renderList(); });
 $('lBody').addEventListener('click',e=>{ const c=e.target.closest('[data-open]'); if(c) openView(c.dataset.open,true); });
 $('bList').addEventListener('click',()=>{ if(!$('pList').classList.contains('hidden')) return hideAll(); renderList(); show('pList'); });
@@ -397,6 +457,16 @@ $('lf').addEventListener('submit',async e=>{
   start(data.session);
 });
 $('bOut').addEventListener('click',async()=>{ await sb.auth.signOut(); location.reload(); });
+$('bMe').addEventListener('click',()=>{ if(!$('pMe').classList.contains('hidden')) return hideAll(); $('meWho').textContent=me?`${nameOf(me.email)} (${me.email})`:''; $('pwf').reset(); $('pwMsg').textContent=''; show('pMe'); });
+$('pwf').addEventListener('submit',async e=>{
+  e.preventDefault(); const a=$('pw1').value,b=$('pw2').value,m=$('pwMsg');
+  const say=(t,err)=>{ m.textContent=t; m.className='msg'+(err?' err':''); };
+  if(a.length<6) return say('비밀번호는 6자 이상이어야 해요.',true);
+  if(a!==b) return say('두 칸의 비밀번호가 달라요.',true);
+  $('pwBtn').disabled=true; const {error}=await sb.auth.updateUser({password:a}); $('pwBtn').disabled=false;
+  if(error) return say(/different|same/i.test(error.message)?'지금 비밀번호와 다른 비밀번호를 써주세요.':'바꾸지 못했어요. 잠시 뒤 다시 해주세요.',true);
+  $('pwf').reset(); say('비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.');
+});
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&me) load(); });
 
 if(sb) sb.auth.getSession().then(({data})=>{ if(data.session) start(data.session); });
