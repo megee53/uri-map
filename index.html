@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261206-09">
+<meta name="app-version" content="20261206-10">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -47,6 +47,9 @@ button{cursor:pointer}
 .tabs{display:flex;gap:6px;margin:6px 0 10px}
 .tabs button{flex:1;min-height:42px;border:1.5px solid var(--line);background:#fff;border-radius:10px;font-size:14px;font-weight:500;padding:0 4px}
 .tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.galchk{display:flex;gap:18px;margin:2px 0 4px;font-size:15px}
+.galchk label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;min-height:40px;cursor:pointer}
+.galchk input{width:20px;height:20px;accent-color:var(--red)}
 .gal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .gal button{padding:0;border:0;aspect-ratio:1;background:var(--soft);border-radius:6px;overflow:hidden}
 .gal img{width:100%;height:100%;object-fit:cover;display:block}
@@ -243,6 +246,7 @@ let map=null, kk=null, geocoder=null, places=null, markers=new Map();
 let rows=[], me=null, channel=null, lastSig='', courseDrag=false, skipClick=false;
 let formKind='visited', tab='visited', wishImg=null, visitImg=null;
 let editing=null, coords=null, items=[], removed=[], armed=null, armT=null;
+let galV=true, galW=false;
 const BASE_CATS=['카페','맛집','여행','전시']; let cat='all', formCat='', courseLine=null, courseNums=[];
 
 /* ── 패널 ── */
@@ -588,19 +592,21 @@ function card(r){
   const when=r.kind==='wish'?(r.created_at?'추가 '+fmt(String(r.created_at).slice(0,10)):''):fmt(r.visit_date);
   return `<button type="button" class="card" data-open="${esc(r.id)}">${p?`<img src="${esc(photoUrl(p))}" alt="" loading="lazy">`:'<span class="noimg"></span>'}<span><b class="ct">${esc(r.name)}</b><span class="meta">${r.category?`<span>${esc(r.category)}</span>`:''}${when?`<span>${esc(when)}</span>`:''}${r.created_by_email?`<span>${esc(nameOf(r.created_by_email))}</span>`:''}</span>${r.address?`<span class="addr" style="display:block">${esc(r.address)}</span>`:''}</span></button>`;
 }
+function galBox(){ return `<div class="galchk"><label><input type="checkbox" data-g="v" ${galV?'checked':''}> 다녀온 곳</label><label><input type="checkbox" data-g="w" ${galW?'checked':''}> 가고 싶은 곳</label></div>`; }
 function renderList(){
   for(const b of document.querySelectorAll('[data-tab]')) b.classList.toggle('on',b.dataset.tab===tab);
   const match=r=>(cat==='all'||(r.category||'')===cat)&&(!lq||[r.name,r.address,r.memo,r.category].join(' ').toLowerCase().includes(lq));
   const visited=rows.filter(r=>r.kind!=='wish').sort((a,b)=>String(b.visit_date||'').localeCompare(String(a.visit_date||''))||String(b.created_at).localeCompare(String(a.created_at)));
   const wish=rows.filter(r=>r.kind==='wish').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
-  const base=tab==='wish'?wish:tab==='photos'?[...visited,...wish].filter(r=>(r.photos||[]).length).sort((a,b)=>dayOf(b).localeCompare(dayOf(a))):visited;
+  const base=tab==='wish'?wish:tab==='photos'?[...(galV?visited:[]),...(galW?wish:[])].filter(r=>(r.photos||[]).length).sort((a,b)=>dayOf(b).localeCompare(dayOf(a))):visited;
   const list=base.filter(match);
   const nPhotos=list.reduce((n,r)=>n+(r.photos||[]).length,0);
   $('lCount').textContent=tab==='photos'?(nPhotos?`${nPhotos}장`:''):(base.length?`${base.length}곳`:'');
   const emptyMsg=tab==='wish'?'아직 가고 싶은 곳이 없어요.<br>＋ 가고 싶은 곳으로 추가해 보세요.':tab==='photos'?'아직 올린 사진이 없어요.':'아직 기록이 없어요.<br>＋ 새 기록으로 첫 장소를 남겨보세요.';
-  if(!base.length){ $('lBody').innerHTML=`<div class="empty">${emptyMsg}</div>`; return; }
-  if(!list.length){ $('lBody').innerHTML=`<div class="empty">‘${esc(lq)}’에 맞는 기록이 없어요.</div>`; return; }
+  if(!base.length){ $('lBody').innerHTML=(tab==='photos'?galBox():'')+`<div class="empty">${tab==='photos'&&!galV&&!galW?'위에서 보고 싶은 항목을 체크해 주세요.':emptyMsg}</div>`; return; }
+  if(!list.length){ $('lBody').innerHTML=(tab==='photos'?galBox():'')+`<div class="empty">‘${esc(lq)}’에 맞는 기록이 없어요.</div>`; return; }
   let html='';
+  if(tab==='photos') html+=galBox();
   if(tab==='wish'){ html=list.map(card).join(''); }
   else if(tab==='photos'){
     let cur=null,grid='';
@@ -618,6 +624,7 @@ function renderList(){
   $('lBody').innerHTML=html;
 }
 document.querySelector('.tabs').addEventListener('click',e=>{ const b=e.target.closest('[data-tab]'); if(!b) return; tab=b.dataset.tab; renderList(); $('pList').scrollTop=0; });
+$('lBody').addEventListener('change',e=>{ const c=e.target.closest('[data-g]'); if(!c) return; if(c.dataset.g==='v') galV=c.checked; else galW=c.checked; renderList(); });
 $('lQ').addEventListener('input',e=>{ lq=e.target.value.trim().toLowerCase(); renderList(); });
 $('lBody').addEventListener('click',e=>{ const c=e.target.closest('[data-open]'); if(c) openView(c.dataset.open,true,false,'push'); });
 $('bList').addEventListener('click',()=>{ if(topIs('pList')) return hideAll(); renderList(); $('pList').dataset.sy=''; go('pList',true); });
