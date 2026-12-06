@@ -7,8 +7,10 @@ create table if not exists public.visits (
   address text,
   lat double precision,
   lng double precision,
-  visit_date date not null default current_date,
+  kind text not null default 'visited',   -- visited: 다녀온 곳 / wish: 가고 싶은 곳
+  visit_date date default current_date,
   memo text,
+  category text,
   photos text[] not null default '{}',
   created_by_email text,
   created_at timestamptz not null default now(),
@@ -36,3 +38,8 @@ create policy "members upload photos" on storage.objects
 drop policy if exists "members delete photos" on storage.objects;
 create policy "members delete photos" on storage.objects
   for delete to authenticated using (bucket_id = 'photos');
+
+-- (이미 위 SQL을 실행한 적이 있다면 아래 세 줄만 실행하면 돼요)
+alter table public.visits add column if not exists kind text not null default 'visited';
+alter table public.visits alter column visit_date drop not null;
+alter table public.visits add column if not exists category text;
