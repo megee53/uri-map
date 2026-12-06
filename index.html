@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>우리가 간 곳</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--red:#e8463a;--redd:#c9322a;--ink:#1e1916;--mute:#6f6560;--line:#eee3de;--soft:#fff1ee;--bg:#fff;--blue:#1f63e0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:#f3f1ee}
+h1,h2,h3{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;margin:0;line-height:1.15}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+#map{position:fixed;inset:0}
+.hidden{display:none!important}
+
+/* 상단 바 */
+.bar{position:fixed;z-index:20;top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;display:flex;align-items:center;gap:8px;background:var(--red);color:#fff;border-radius:16px;padding:8px 8px 8px 16px;box-shadow:0 8px 24px -10px rgba(0,0,0,.4)}
+.bar h1{font-size:22px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar button{min-height:40px;padding:0 12px;border:0;border-radius:10px;background:rgba(255,255,255,.18);color:#fff;font-weight:500;font-size:14px;white-space:nowrap}
+.bar button.on{background:#fff;color:var(--redd)}
+.fab{position:fixed;z-index:20;right:16px;bottom:calc(env(safe-area-inset-bottom) + 18px);min-height:56px;padding:0 22px;border:0;border-radius:28px;background:var(--red);color:#fff;font-weight:700;font-size:16px;box-shadow:0 10px 24px -8px rgba(232,70,58,.7)}
+
+/* 패널: 폰은 아래에서 올라오는 시트, 넓은 화면은 오른쪽 */
+.sheet{position:fixed;z-index:30;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -10px 30px -10px rgba(0,0,0,.35);padding:18px 18px calc(env(safe-area-inset-bottom) + 20px)}
+@media(min-width:820px){.sheet{left:auto;top:76px;right:10px;bottom:10px;width:420px;max-height:none;border-radius:18px}}
+.sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.sheet-head h2{font-size:24px;flex:1}
+.x{width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);font-size:20px;line-height:1}
+
+label{display:block;font-size:14px;font-weight:500;margin:12px 0 6px}
+input[type=text],input[type=email],input[type=password],input[type=date],input[type=search],textarea{width:100%;font-size:16px;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;background:#fff;min-height:46px}
+textarea{min-height:84px;resize:vertical}
+input:focus,textarea:focus{outline:3px solid rgba(31,99,224,.25);border-color:var(--blue)}
+.inline{display:flex;gap:8px}.inline input{flex:1}
+.btn{min-height:46px;padding:0 16px;border-radius:12px;border:0;font-weight:700}
+.btn.main{background:var(--red);color:#fff}
+.btn.sub{background:var(--soft);color:var(--ink)}
+.btn:disabled{opacity:.55;cursor:default}
+.btns{display:flex;gap:10px;margin-top:16px}.btns .main{flex:1}
+.msg{font-size:14px;color:var(--mute);margin:10px 0 0;min-height:1.3em}.msg.err{color:var(--redd)}
+.hint{font-size:13px;color:var(--mute);margin-top:6px}
+.hint.ok{color:#1b7f3b}
+
+.results{list-style:none;margin:8px 0 0;padding:0;border:1.5px solid var(--line);border-radius:12px;max-height:260px;overflow:auto}
+.results li button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-bottom:1px solid var(--line)}
+.results li:last-child button{border-bottom:0}
+.results b{display:block}.results small{color:var(--mute);display:block}
+.results li button:hover{background:var(--soft)}
+
+.pick{display:flex;align-items:center;justify-content:center;min-height:56px;border:1.5px dashed #f0a49c;border-radius:12px;color:var(--redd);background:var(--soft);font-weight:500;margin:0;cursor:pointer}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.thumbs:empty{display:none}
+.thumbs div{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;background:var(--soft)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs button{position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff}
+
+/* 상세 & 카드 */
+.strip{display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:14px;margin:6px 0 12px;background:var(--soft)}
+.strip img{flex:0 0 100%;width:100%;aspect-ratio:4/3;object-fit:cover;scroll-snap-align:start;cursor:zoom-in;display:block}
+.strip.many img{flex-basis:86%}
+.meta{color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:2px 12px}
+.addr{font-size:14px;margin-top:6px}
+.memo{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.acts a,.acts button{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:#fff;text-decoration:none;color:var(--ink);font-size:14px;font-weight:500}
+.acts .del{margin-left:auto}.acts .del.on{background:var(--red);border-color:var(--red);color:#fff}
+.month{font-size:20px;color:var(--redd);margin:18px 0 8px}
+.card{display:flex;gap:12px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
+.card img,.card .noimg{flex:none;width:76px;height:76px;border-radius:10px;object-fit:cover;background:var(--soft)}
+.card .ct{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:19px;line-height:1.2}.card .meta{font-size:13px}
+.card .addr{font-size:13px;margin-top:2px;color:var(--mute)}
+.empty{color:var(--mute);text-align:center;padding:28px 0}
+
+/* 로그인 */
+.login{position:fixed;inset:0;z-index:50;background:var(--red);display:flex;align-items:center;justify-content:center;padding:20px}
+.login form{background:#fff;border-radius:20px;padding:24px;width:100%;max-width:380px}
+.login h1{font-size:32px;color:var(--redd)}
+.lb{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:16px}
+.lb img{max-width:100%;max-height:100%;object-fit:contain}
+.toast{position:fixed;z-index:70;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 74px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw}
+</style>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+
+<div id="map"></div>
+
+<header class="bar">
+  <h1>우리가 간 곳</h1>
+  <button type="button" id="bList">모아보기</button>
+  <button type="button" id="bOut">로그아웃</button>
+</header>
+<button type="button" class="fab" id="bAdd">＋ 새 기록</button>
+
+<!-- 새 기록 / 수정 -->
+<section class="sheet hidden" id="pForm" aria-label="기록 입력">
+  <div class="sheet-head"><h2 id="fTitle">새 기록</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+  <form id="f" novalidate>
+    <label for="fName">상호명</label>
+    <div class="inline"><input type="text" id="fName" placeholder="예: 동네 파스타집" autocomplete="off"><button type="button" class="btn sub" id="fFind">검색</button></div>
+    <ul class="results hidden" id="fResults"></ul>
+    <label for="fAddr">주소</label>
+    <input type="text" id="fAddr" placeholder="검색해서 고르거나 직접 입력" autocomplete="off">
+    <div class="hint" id="fLoc"></div>
+    <label for="fDate">간 날짜</label><input type="date" id="fDate">
+    <label for="fMemo">메모</label><textarea id="fMemo" placeholder="뭐 먹었는지, 어땠는지"></textarea>
+    <label>사진</label>
+    <label class="pick"><input type="file" id="fFile" accept="image/*" multiple>＋ 사진 고르기 (여러 장 가능)</label>
+    <div class="thumbs" id="fThumbs"></div>
+    <div class="btns"><button class="btn main" id="fSave" type="submit">저장</button><button class="btn sub" type="button" data-close>취소</button></div>
+    <p class="msg" id="fMsg" role="status"></p>
+  </form>
+</section>
+
+<!-- 핀 눌렀을 때 상세 -->
+<section class="sheet hidden" id="pView" aria-label="기록 보기"></section>
+
+<!-- 모아보기 -->
+<section class="sheet hidden" id="pList" aria-label="모아보기">
+  <div class="sheet-head"><h2>모아보기 <small id="lCount" style="font-family:'Noto Sans KR';font-size:14px;color:var(--mute)"></small></h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+  <input type="search" id="lQ" placeholder="상호명, 주소, 메모로 찾기">
+  <div id="lBody"></div>
+</section>
+
+<!-- 로그인 -->
+<div class="login" id="login">
+  <form id="lf" novalidate>
+    <h1>우리가 간 곳</h1>
+    <p style="color:var(--mute);margin:6px 0 4px">둘만 쓰는 장소 기록장이에요.</p>
+    <label for="lEmail">이메일</label><input type="email" id="lEmail" autocomplete="username">
+    <label for="lPw">비밀번호</label><input type="password" id="lPw" autocomplete="current-password">
+    <div class="btns"><button class="btn main" id="lBtn" type="submit">로그인</button></div>
+    <p class="msg" id="lMsg"></p>
+  </form>
+</div>
+
+<div class="lb hidden" id="lb"><img id="lbImg" alt=""></div>
+<div class="toast hidden" id="toast" role="status"></div>
+
+<script>
+{
+const C = window.CONFIG || {};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+const WD = '일월화수목금토';
+const fmt = s => { if(!/^\d{4}-\d{2}-\d{2}$/.test(s||'')) return ''; const [y,m,d] = s.split('-').map(Number); return `${y}.${m}.${d} (${WD[new Date(y,m-1,d).getDay()]})`; };
+const nameOf = email => (C.NAMES && C.NAMES[email]) || (email ? String(email).split('@')[0] : '');
+
+let toastT;
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.remove('hidden'); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.add('hidden'),3200); }
+
+if(!window.supabase || !C.SUPABASE_URL || C.SUPABASE_URL.includes('여기에')){
+  $('lMsg').textContent='config.js에 Supabase 주소와 키를 먼저 넣어주세요.'; $('lMsg').className='msg err';
+}
+const sb = window.supabase ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY) : null;
+const photoUrl = p => sb.storage.from('photos').getPublicUrl(p).data.publicUrl;
+
+let map=null, kk=null, geocoder=null, places=null, markers=new Map();
+let rows=[], me=null, channel=null;
+let editing=null, coords=null, pending=[], keep=[], removed=[], armed=null, armT=null;
+
+/* ── 패널 ── */
+function show(id){ for(const p of ['pForm','pView','pList']) $(p).classList.toggle('hidden', p!==id); $('bList').classList.toggle('on', id==='pList'); }
+function hideAll(){ show(null); }
+document.addEventListener('click', e => { if(e.target.closest('[data-close]')) hideAll(); });
+
+/* ── 카카오 지도 불러오기 ── */
+function loadKakao(){
+  return new Promise((ok,no)=>{
+    if(window.kakao && kakao.maps && kakao.maps.services) return ok();
+    const s=document.createElement('script');
+    s.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&libraries=services&appkey='+encodeURIComponent(C.KAKAO_JS_KEY||'');
+    s.onload=()=>kakao.maps.load(ok); s.onerror=()=>no(new Error('kakao'));
+    document.head.appendChild(s);
+  });
+}
+async function initMap(){
+  try{ await loadKakao(); }catch(_){ toast('카카오 지도를 불러오지 못했어요. 키와 도메인 등록을 확인해 주세요.'); return; }
+  kk=kakao.maps; const st=C.START||{lat:37.5666,lng:126.9784,level:8};
+  map=new kk.Map($('map'),{center:new kk.LatLng(st.lat,st.lng),level:st.level||8});
+  geocoder=new kk.services.Geocoder(); places=new kk.services.Places();
+  window.addEventListener('resize',()=>map.relayout());
+  drawMarkers(true);
+}
+
+/* ── 핀 ── */
+function drawMarkers(fit){
+  if(!map) return;
+  for(const m of markers.values()) m.setMap(null);
+  markers.clear();
+  const bounds=new kk.LatLngBounds(); let n=0;
+  for(const r of rows){
+    if(typeof r.lat!=='number'||typeof r.lng!=='number') continue;
+    const pos=new kk.LatLng(r.lat,r.lng);
+    const mk=new kk.Marker({position:pos,title:String(r.name||''),map});
+    kk.event.addListener(mk,'click',()=>openView(r.id,false));
+    markers.set(r.id,mk); bounds.extend(pos); n++;
+  }
+  if(fit && n) { if(n===1) { map.setCenter(bounds.getSouthWest()); map.setLevel(4); } else map.setBounds(bounds, 80, 40, 120, 40); }
+}
+function focusPin(r){
+  if(!map||typeof r.lat!=='number') return;
+  map.setLevel(3); map.panTo(new kk.LatLng(r.lat,r.lng));
+}
+
+/* ── 데이터 ── */
+async function load(){
+  const {data,error}=await sb.from('visits').select('*').order('visit_date',{ascending:false}).order('created_at',{ascending:false});
+  if(error){ toast('기록을 불러오지 못했어요.'); return; }
+  rows=data||[];
+  drawMarkers(false);
+  renderList();
+  if(!$('pView').classList.contains('hidden')){ const id=$('pView').dataset.id; if(rows.some(r=>r.id===id)) openView(id,false,true); else hideAll(); }
+}
+
+/* ── 상세 보기 ── */
+function openView(id, pan, keepScroll){
+  const r=rows.find(x=>x.id===id); if(!r) return;
+  if(pan) focusPin(r);
+  const ph=Array.isArray(r.photos)?r.photos:[];
+  const v=$('pView'); v.dataset.id=id;
+  const kakaoLink = typeof r.lat==='number'
+    ? `https://map.kakao.com/link/map/${encodeURIComponent(r.name||'장소')},${r.lat},${r.lng}`
+    : `https://map.kakao.com/link/search/${encodeURIComponent(r.address||r.name||'')}`;
+  v.innerHTML=`<div class="sheet-head"><h2>${esc(r.name)}</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+  ${ph.length?`<div class="strip${ph.length>1?' many':''}">${ph.map(p=>`<img src="${esc(photoUrl(p))}" alt="${esc(r.name)} 사진" loading="lazy" data-z>`).join('')}</div>`:''}
+  <div class="meta">${fmt(r.visit_date)?`<span>${esc(fmt(r.visit_date))}</span>`:''}${r.created_by_email?`<span>${esc(nameOf(r.created_by_email))} 기록</span>`:''}${ph.length>1?`<span>사진 ${ph.length}장, 옆으로 넘겨보기</span>`:''}</div>
+  ${r.address?`<div class="addr">${esc(r.address)}</div>`:''}
+  ${typeof r.lat!=='number'?`<div class="hint">주소로 위치를 찾지 못해 지도에 핀이 없어요. 수정에서 주소를 고쳐주세요.</div>`:''}
+  ${r.memo?`<p class="memo">${esc(r.memo)}</p>`:''}
+  <div class="acts"><a href="${esc(kakaoLink)}" target="_blank" rel="noopener">카카오맵에서 열기</a><button type="button" data-edit="${esc(r.id)}">수정</button><button type="button" class="del${armed===r.id?' on':''}" data-del="${esc(r.id)}">${armed===r.id?'한 번 더 누르면 삭제':'삭제'}</button></div>`;
+  if(!keepScroll) v.scrollTop=0;
+  show('pView');
+}
+$('pView').addEventListener('click', async e=>{
+  const z=e.target.closest('[data-z]'); if(z){ $('lbImg').src=z.src; $('lb').classList.remove('hidden'); return; }
+  const ed=e.target.closest('[data-edit]'); if(ed){ openForm(ed.dataset.edit); return; }
+  const dl=e.target.closest('[data-del]'); if(!dl) return;
+  const id=dl.dataset.del; clearTimeout(armT);
+  if(armed!==id){ armed=id; openView(id,false,true); armT=setTimeout(()=>{armed=null; if($('pView').dataset.id===id) openView(id,false,true);},4000); return; }
+  armed=null;
+  const r=rows.find(x=>x.id===id);
+  const {error}=await sb.from('visits').delete().eq('id',id);
+  if(error){ toast('삭제하지 못했어요.'); return; }
+  if(r&&r.photos&&r.photos.length) await sb.storage.from('photos').remove(r.photos);
+  hideAll(); toast('삭제했어요.'); load();
+});
+$('lb').addEventListener('click',()=>{ $('lb').classList.add('hidden'); $('lbImg').removeAttribute('src'); });
+
+/* ── 입력 폼 ── */
+function setMsg(t,err){ const m=$('fMsg'); m.textContent=t||''; m.className='msg'+(err?' err':''); }
+function setLoc(t,ok){ const h=$('fLoc'); h.textContent=t||''; h.className='hint'+(ok?' ok':''); }
+function drawThumbs(){
+  $('fThumbs').innerHTML=keep.map((p,i)=>`<div><img src="${esc(photoUrl(p))}" alt=""><button type="button" data-k="${i}" aria-label="사진 빼기">×</button></div>`).join('')
+   +pending.map((p,i)=>`<div><img src="${p.url}" alt=""><button type="button" data-p="${i}" aria-label="사진 빼기">×</button></div>`).join('');
+}
+function openForm(id){
+  pending.forEach(p=>URL.revokeObjectURL(p.url)); pending=[]; removed=[]; keep=[]; coords=null; editing=id||null;
+  $('f').reset(); $('fResults').classList.add('hidden'); setMsg(''); setLoc('');
+  if(editing){
+    const r=rows.find(x=>x.id===editing); if(!r) return;
+    $('fName').value=r.name||''; $('fAddr').value=r.address||''; $('fDate').value=r.visit_date||today(); $('fMemo').value=r.memo||'';
+    keep=[...(r.photos||[])];
+    if(typeof r.lat==='number'){ coords={lat:r.lat,lng:r.lng,addr:r.address||''}; setLoc('지도 위치 확인됨',true); }
+    $('fTitle').textContent='기록 수정'; $('fSave').textContent='수정 저장';
+  } else { $('fDate').value=today(); $('fTitle').textContent='새 기록'; $('fSave').textContent='저장'; }
+  drawThumbs(); show('pForm'); $('pForm').scrollTop=0;
+}
+$('bAdd').addEventListener('click',()=>openForm(null));
+
+// 상호명으로 장소 검색
+function searchPlace(){
+  const q=$('fName').value.trim(); const ul=$('fResults');
+  if(!q){ setMsg('상호명을 먼저 적어주세요.',true); return; }
+  if(!places){ setMsg('지도가 아직 준비되지 않았어요.',true); return; }
+  ul.innerHTML='<li style="padding:10px 12px;color:var(--mute)">찾는 중…</li>'; ul.classList.remove('hidden');
+  places.keywordSearch(q,(data,status)=>{
+    if(status!==kk.services.Status.OK||!data.length){ ul.innerHTML='<li style="padding:10px 12px;color:var(--mute)">검색 결과가 없어요. 주소를 직접 입력해 주세요.</li>'; return; }
+    ul.innerHTML=data.map((p,i)=>`<li><button type="button" data-i="${i}"><b>${esc(p.place_name)}</b><small>${esc(p.road_address_name||p.address_name)}</small><small>${esc((p.category_name||'').split(' > ').slice(-2).join(' · '))}</small></button></li>`).join('');
+    ul._data=data;
+  },{size:15});
+}
+$('fFind').addEventListener('click',searchPlace);
+$('fName').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); searchPlace(); } });
+$('fResults').addEventListener('click',e=>{
+  const b=e.target.closest('[data-i]'); if(!b) return; const p=$('fResults')._data[+b.dataset.i]; if(!p) return;
+  $('fName').value=p.place_name; const a=p.road_address_name||p.address_name; $('fAddr').value=a;
+  coords={lat:+p.y,lng:+p.x,addr:a}; setLoc('지도 위치 확인됨',true);
+  $('fResults').classList.add('hidden');
+  if(map) focusPin({lat:coords.lat,lng:coords.lng});
+});
+$('fAddr').addEventListener('input',()=>{ if(coords&&$('fAddr').value.trim()!==coords.addr){ coords=null; setLoc('저장할 때 이 주소로 위치를 찾아요'); } });
+
+function geocode(addr){
+  return new Promise(ok=>{
+    if(!geocoder||!addr) return ok(null);
+    geocoder.addressSearch(addr,(res,st)=>{
+      if(st===kk.services.Status.OK&&res.length) return ok({lat:+res[0].y,lng:+res[0].x});
+      places.keywordSearch(addr,(d,s2)=>ok(s2===kk.services.Status.OK&&d.length?{lat:+d[0].y,lng:+d[0].x}:null),{size:1});
+    });
+  });
+}
+
+// 사진
+$('fThumbs').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.k!=null){ const i=+b.dataset.k; removed.push(keep[i]); keep.splice(i,1); }
+  else { const i=+b.dataset.p; URL.revokeObjectURL(pending[i].url); pending.splice(i,1); }
+  drawThumbs();
+});
+$('fFile').addEventListener('change',e=>{
+  for(const f of e.target.files) if(f.type.startsWith('image/')||/\.(heic|heif)$/i.test(f.name)) pending.push({file:f,url:URL.createObjectURL(f)});
+  e.target.value=''; drawThumbs();
+});
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=url; });
+    const r=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas'); c.width=Math.round(img.naturalWidth*r); c.height=Math.round(img.naturalHeight*r);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return await new Promise(ok=>c.toBlob(b=>ok(b||file),'image/jpeg',.85));
+  }catch(_){ return file; } finally{ URL.revokeObjectURL(url); }
+}
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
+
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const name=$('fName').value.trim(); if(!name){ setMsg('상호명을 적어주세요.',true); $('fName').focus(); return; }
+  const btn=$('fSave'); btn.disabled=true;
+  try{
+    const addr=$('fAddr').value.trim();
+    let pos=coords && coords.addr===addr ? coords : null;
+    if(!pos && addr){ setMsg('주소로 위치 찾는 중…'); pos=await geocode(addr); }
+    const ids=[...keep];
+    for(let i=0;i<pending.length;i++){
+      setMsg(`사진 올리는 중 ${i+1}/${pending.length}`);
+      const blob=await shrink(pending[i].file); const path=`${uid()}.jpg`;
+      const {error}=await sb.storage.from('photos').upload(path,blob,{contentType:blob.type||'image/jpeg'});
+      if(error) throw error; ids.push(path);
+    }
+    setMsg('저장하는 중…');
+    const body={name,address:addr||null,lat:pos?pos.lat:null,lng:pos?pos.lng:null,visit_date:$('fDate').value||today(),memo:$('fMemo').value.trim()||null,photos:ids,updated_at:new Date().toISOString()};
+    let saved;
+    if(editing){ const {data,error}=await sb.from('visits').update(body).eq('id',editing).select().single(); if(error) throw error; saved=data; }
+    else { const {data,error}=await sb.from('visits').insert({...body,created_by_email:me?me.email:null}).select().single(); if(error) throw error; saved=data; }
+    if(removed.length) await sb.storage.from('photos').remove(removed);
+    pending.forEach(p=>URL.revokeObjectURL(p.url)); pending=[];
+    await load();
+    if(saved){ openView(saved.id,true); toast(pos?'저장했어요.':'저장했어요. 주소로 위치를 못 찾아서 핀은 없어요.'); }
+  }catch(err){ setMsg('저장하지 못했어요. 잠시 뒤 다시 해주세요.',true); console.error(err); }
+  finally{ btn.disabled=false; }
+});
+
+/* ── 모아보기 ── */
+let lq='';
+function renderList(){
+  const list=lq?rows.filter(r=>[r.name,r.address,r.memo].join(' ').toLowerCase().includes(lq)):rows;
+  $('lCount').textContent=rows.length?`${rows.length}곳`:'';
+  if(!rows.length){ $('lBody').innerHTML='<div class="empty">아직 기록이 없어요.<br>＋ 새 기록으로 첫 장소를 남겨보세요.</div>'; return; }
+  if(!list.length){ $('lBody').innerHTML=`<div class="empty">‘${esc(lq)}’에 맞는 기록이 없어요.</div>`; return; }
+  let html='',cur=null;
+  for(const r of list){
+    const m=String(r.visit_date||'').slice(0,7);
+    if(m!==cur){ cur=m; const [y,mo]=m.split('-'); html+=`<h3 class="month">${y&&mo?esc(y)+'년 '+(+mo)+'월':'날짜 없음'}</h3>`; }
+    const p=(r.photos||[])[0];
+    html+=`<button type="button" class="card" data-open="${esc(r.id)}">${p?`<img src="${esc(photoUrl(p))}" alt="" loading="lazy">`:'<span class="noimg"></span>'}<span><b class="ct">${esc(r.name)}</b><span class="meta"><span>${esc(fmt(r.visit_date))}</span>${r.created_by_email?`<span>${esc(nameOf(r.created_by_email))}</span>`:''}</span>${r.address?`<span class="addr" style="display:block">${esc(r.address)}</span>`:''}</span></button>`;
+  }
+  $('lBody').innerHTML=html;
+}
+$('lQ').addEventListener('input',e=>{ lq=e.target.value.trim().toLowerCase(); renderList(); });
+$('lBody').addEventListener('click',e=>{ const c=e.target.closest('[data-open]'); if(c) openView(c.dataset.open,true); });
+$('bList').addEventListener('click',()=>{ if(!$('pList').classList.contains('hidden')) return hideAll(); renderList(); show('pList'); });
+
+/* ── 로그인 ── */
+async function start(session){
+  me=session.user; $('login').classList.add('hidden');
+  if(!map) await initMap();
+  await load(); drawMarkers(true);
+  if(!channel){
+    channel=sb.channel('visits-live').on('postgres_changes',{event:'*',schema:'public',table:'visits'},()=>load()).subscribe();
+  }
+}
+$('lf').addEventListener('submit',async e=>{
+  e.preventDefault(); if(!sb) return;
+  const b=$('lBtn'); b.disabled=true; $('lMsg').textContent='';
+  const {data,error}=await sb.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPw').value});
+  b.disabled=false;
+  if(error){ $('lMsg').textContent='이메일이나 비밀번호가 맞지 않아요.'; $('lMsg').className='msg err'; return; }
+  start(data.session);
+});
+$('bOut').addEventListener('click',async()=>{ await sb.auth.signOut(); location.reload(); });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&me) load(); });
+
+if(sb) sb.auth.getSession().then(({data})=>{ if(data.session) start(data.session); });
+}
+</script>
+</body></html>
