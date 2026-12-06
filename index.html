@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261206-10">
+<meta name="app-version" content="20261206-11">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -47,6 +47,14 @@ button{cursor:pointer}
 .tabs{display:flex;gap:6px;margin:6px 0 10px}
 .tabs button{flex:1;min-height:42px;border:1.5px solid var(--line);background:#fff;border-radius:10px;font-size:14px;font-weight:500;padding:0 4px}
 .tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.card{position:relative}
+.dot{position:absolute;top:8px;right:8px;width:12px;height:12px;border-radius:50%;background:#ff2d2d;box-shadow:0 0 0 2px #fff}
+.gal button{position:relative}
+.gal .dot{top:6px;right:6px}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:#fff;color:var(--redd);font:700 11px/1 "Noto Sans KR",sans-serif;vertical-align:1px}
+.bar button.on .badge{background:var(--red);color:#fff}
+.tabs .tdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff2d2d;margin-left:4px;vertical-align:2px}
+.readall{display:block;margin:0 0 8px auto;border:0;background:none;color:var(--redd);font-size:13px;font-weight:700;min-height:32px}
 .galchk{display:flex;gap:18px;margin:2px 0 4px;font-size:15px}
 .galchk label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;min-height:40px;cursor:pointer}
 .galchk input{width:20px;height:20px;accent-color:var(--red)}
@@ -246,7 +254,7 @@ let map=null, kk=null, geocoder=null, places=null, markers=new Map();
 let rows=[], me=null, channel=null, lastSig='', courseDrag=false, skipClick=false;
 let formKind='visited', tab='visited', wishImg=null, visitImg=null;
 let editing=null, coords=null, items=[], removed=[], armed=null, armT=null;
-let galV=true, galW=false;
+let galV=true, galW=false, reads=new Map(), lastUnread=-1;
 const BASE_CATS=['카페','맛집','여행','전시']; let cat='all', formCat='', courseLine=null, courseNums=[];
 
 /* ── 패널 ── */
@@ -383,16 +391,44 @@ function drawCourse(day){
   document.addEventListener('pointerup',()=>{ if(dragLi) finish(); });
 }
 
+/* ── 안 본 기록 표시 ── */
+const tms=v=>{ const t=Date.parse(v||''); return isNaN(t)?0:t; };
+function isUnread(r){
+  if(!me) return false;
+  const editor=r.updated_by_email||r.created_by_email; if(!editor||editor===me.email) return false;
+  const seen=reads.get(r.id); if(!seen) return true;
+  return tms(seen) < tms(r.updated_at||r.created_at)-1000;
+}
+async function markRead(ids){
+  ids=ids.filter(Boolean); if(!ids.length||!me) return;
+  const now=new Date().toISOString(); ids.forEach(id=>reads.set(id,now));
+  updateBadges(); renderList(); lastSig='';
+  try{ await sb.from('visit_reads').upsert(ids.map(id=>({user_id:me.id,visit_id:id,seen_at:now})),{onConflict:'user_id,visit_id'}); }catch(_){}
+}
+function updateBadges(){
+  const un=rows.filter(isUnread), n=un.length;
+  $('bList').innerHTML='모아보기'+(n?`<span class="badge">${n}</span>`:'');
+  const has=k=>un.some(r=>k==='wish'?r.kind==='wish':k==='visited'?r.kind!=='wish':(r.photos||[]).length);
+  for(const b of document.querySelectorAll('[data-tab]')){ const base={visited:'다녀온 곳',wish:'가고 싶은 곳',photos:'사진만'}[b.dataset.tab]; b.innerHTML=esc(base)+(has(b.dataset.tab)?'<span class="tdot"></span>':''); }
+  try{ if(navigator.setAppBadge){ n?navigator.setAppBadge(n):navigator.clearAppBadge(); } }catch(_){}
+  if(lastUnread>=0 && n>lastUnread){ const who=[...new Set(un.map(r=>nameOf(r.updated_by_email||r.created_by_email)))].join(', '); toast(`${who} 님이 새로 남긴 기록이 있어요.`); }
+  lastUnread=n;
+}
+
 /* ── 데이터 ── */
 async function load(){
   if(courseDrag) return;
-  const {data,error}=await sb.from('visits').select('*').order('visit_date',{ascending:false}).order('created_at',{ascending:false});
+  const [{data,error},rd]=await Promise.all([
+    sb.from('visits').select('*').order('visit_date',{ascending:false}).order('created_at',{ascending:false}),
+    sb.from('visit_reads').select('visit_id,seen_at')
+  ]);
   if(error){ toast('기록을 불러오지 못했어요.'); return; }
-  const sig=JSON.stringify(data||[]); if(sig===lastSig) return; lastSig=sig;
+  if(rd&&!rd.error&&Array.isArray(rd.data)){ reads=new Map(rd.data.map(x=>[x.visit_id,x.seen_at])); }
+  const sig=JSON.stringify(data||[])+JSON.stringify(rd&&rd.data||[]); if(sig===lastSig) return; lastSig=sig;
   rows=data||[];
   renderFilter();
   drawMarkers(false);
-  renderList();
+  renderList(); updateBadges();
   if(!$('pView').classList.contains('hidden')){ const id=$('pView').dataset.id; if(rows.some(r=>r.id===id)) openView(id,false,true); else back(); }
 }
 
@@ -400,6 +436,7 @@ async function load(){
 function openView(id, pan, keepScroll, nav){
   const r=rows.find(x=>x.id===id); if(!r) return;
   if(pan) focusPin(r);
+  if(isUnread(r)) markRead([r.id]);
   const ph=Array.isArray(r.photos)?r.photos:[];
   const v=$('pView'); v.dataset.id=id;
   const kakaoLink = typeof r.lat==='number'
@@ -571,7 +608,7 @@ $('f').addEventListener('submit',async e=>{
       if(error) throw error; it.path=path; URL.revokeObjectURL(it.url); it.url=null; ids.push(path);
     }
     setMsg('저장하는 중…');
-    const body={name,address:addr||null,lat:pos?pos.lat:null,lng:pos?pos.lng:null,kind:formKind,visit_date:formKind==='wish'?null:($('fDate').value||today()),memo:$('fMemo').value.trim()||null,category:readCat(),photos:ids,updated_at:new Date().toISOString()};
+    const body={name,address:addr||null,lat:pos?pos.lat:null,lng:pos?pos.lng:null,kind:formKind,visit_date:formKind==='wish'?null:($('fDate').value||today()),memo:$('fMemo').value.trim()||null,category:readCat(),updated_by_email:me?me.email:null,photos:ids,updated_at:new Date().toISOString()};
     let saved;
     if(editing){ const {data,error}=await sb.from('visits').update(body).eq('id',editing).select().single(); if(error) throw error; saved=data; }
     else { const {data,error}=await sb.from('visits').insert({...body,created_by_email:me?me.email:null}).select().single(); if(error) throw error; saved=data; }
@@ -590,7 +627,7 @@ function monthHead(m){ const [y,mo]=String(m).split('-'); return `<h3 class="mon
 function card(r){
   const p=(r.photos||[])[0];
   const when=r.kind==='wish'?(r.created_at?'추가 '+fmt(String(r.created_at).slice(0,10)):''):fmt(r.visit_date);
-  return `<button type="button" class="card" data-open="${esc(r.id)}">${p?`<img src="${esc(photoUrl(p))}" alt="" loading="lazy">`:'<span class="noimg"></span>'}<span><b class="ct">${esc(r.name)}</b><span class="meta">${r.category?`<span>${esc(r.category)}</span>`:''}${when?`<span>${esc(when)}</span>`:''}${r.created_by_email?`<span>${esc(nameOf(r.created_by_email))}</span>`:''}</span>${r.address?`<span class="addr" style="display:block">${esc(r.address)}</span>`:''}</span></button>`;
+  return `<button type="button" class="card" data-open="${esc(r.id)}">${isUnread(r)?'<span class="dot" aria-label="새 기록"></span>':''}${p?`<img src="${esc(photoUrl(p))}" alt="" loading="lazy">`:'<span class="noimg"></span>'}<span><b class="ct">${esc(r.name)}</b><span class="meta">${r.category?`<span>${esc(r.category)}</span>`:''}${when?`<span>${esc(when)}</span>`:''}${r.created_by_email?`<span>${esc(nameOf(r.created_by_email))}</span>`:''}</span>${r.address?`<span class="addr" style="display:block">${esc(r.address)}</span>`:''}</span></button>`;
 }
 function galBox(){ return `<div class="galchk"><label><input type="checkbox" data-g="v" ${galV?'checked':''}> 다녀온 곳</label><label><input type="checkbox" data-g="w" ${galW?'checked':''}> 가고 싶은 곳</label></div>`; }
 function renderList(){
@@ -606,15 +643,16 @@ function renderList(){
   if(!base.length){ $('lBody').innerHTML=(tab==='photos'?galBox():'')+`<div class="empty">${tab==='photos'&&!galV&&!galW?'위에서 보고 싶은 항목을 체크해 주세요.':emptyMsg}</div>`; return; }
   if(!list.length){ $('lBody').innerHTML=(tab==='photos'?galBox():'')+`<div class="empty">‘${esc(lq)}’에 맞는 기록이 없어요.</div>`; return; }
   let html='';
+  if(list.some(isUnread)) html+='<button type="button" class="readall" id="readAll">모두 확인</button>';
   if(tab==='photos') html+=galBox();
-  if(tab==='wish'){ html=list.map(card).join(''); }
+  if(tab==='wish'){ html+=list.map(card).join(''); }
   else if(tab==='photos'){
     let cur=null,grid='';
     const flush=()=>{ if(grid) html+=`<div class="gal">${grid}</div>`; grid=''; };
     for(const r of list){
       const m=dayOf(r).slice(0,7);
       if(m!==cur){ flush(); cur=m; html+=monthHead(m); }
-      grid+=(r.photos||[]).map(p=>`<button type="button" data-open="${esc(r.id)}" aria-label="${esc(r.name)}"><img src="${esc(photoUrl(p))}" alt="${esc(r.name)}" loading="lazy"></button>`).join('');
+      grid+=(r.photos||[]).map(p=>`<button type="button" data-open="${esc(r.id)}" aria-label="${esc(r.name)}">${isUnread(r)?'<span class="dot"></span>':''}<img src="${esc(photoUrl(p))}" alt="${esc(r.name)}" loading="lazy"></button>`).join('');
     }
     flush();
   } else {
@@ -624,6 +662,7 @@ function renderList(){
   $('lBody').innerHTML=html;
 }
 document.querySelector('.tabs').addEventListener('click',e=>{ const b=e.target.closest('[data-tab]'); if(!b) return; tab=b.dataset.tab; renderList(); $('pList').scrollTop=0; });
+$('lBody').addEventListener('click',e=>{ if(e.target.id==='readAll') markRead(rows.filter(isUnread).map(r=>r.id)); });
 $('lBody').addEventListener('change',e=>{ const c=e.target.closest('[data-g]'); if(!c) return; if(c.dataset.g==='v') galV=c.checked; else galW=c.checked; renderList(); });
 $('lQ').addEventListener('input',e=>{ lq=e.target.value.trim().toLowerCase(); renderList(); });
 $('lBody').addEventListener('click',e=>{ const c=e.target.closest('[data-open]'); if(c) openView(c.dataset.open,true,false,'push'); });

@@ -44,3 +44,17 @@ alter table public.visits add column if not exists kind text not null default 'v
 alter table public.visits alter column visit_date drop not null;
 alter table public.visits add column if not exists category text;
 alter table public.visits add column if not exists course_order int;
+
+-- 안 본 기록 표시용 (사람별로 어떤 기록을 언제 봤는지)
+alter table public.visits add column if not exists updated_by_email text;
+create table if not exists public.visit_reads (
+  user_id uuid not null default auth.uid(),
+  visit_id uuid not null references public.visits(id) on delete cascade,
+  seen_at timestamptz not null default now(),
+  primary key (user_id, visit_id)
+);
+grant select, insert, update, delete on public.visit_reads to authenticated;
+alter table public.visit_reads enable row level security;
+drop policy if exists "own reads" on public.visit_reads;
+create policy "own reads" on public.visit_reads
+  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
