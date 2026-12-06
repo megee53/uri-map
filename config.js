@@ -12,8 +12,8 @@ window.CONFIG = {
   ICONS: {
     visited: 'pin-visited.png',
     wish: 'pin-wish.png',
-    width: 36,
-    height: 44
+    width: 52,
+    height: 50
   },
 
   START: { lat: 37.5666, lng: 126.9784, level: 8 }
