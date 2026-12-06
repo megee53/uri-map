@@ -16,6 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="theme-color" content="#e8463a">
+<meta name="app-version" content="20261206-08">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -652,6 +653,19 @@ $('pwf').addEventListener('submit',async e=>{
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&me) load(); });
 $('reload').addEventListener('click',async()=>{ if(!me) return; const b=$('reload'); b.classList.add('spin'); await load(); setTimeout(()=>b.classList.remove('spin'),300); toast('최신 기록을 불러왔어요.'); });
 setInterval(()=>{ if(me&&!document.hidden) load(); },30000);
+// 새 버전이 올라오면 홈 화면 앱도 알아서 새로 불러와요
+async function checkUpdate(){
+  try{
+    const mine=(document.querySelector('meta[name=app-version]')||{}).content;
+    const res=await fetch('./?check='+Date.now(),{cache:'no-store'}); const html=await res.text();
+    const m=html.match(/name="app-version" content="([^"]+)"/); if(!m||!mine||m[1]===mine) return;
+    let tried=''; try{ tried=sessionStorage.getItem('triedVer')||''; }catch(_){}
+    if(tried===m[1]) return; try{ sessionStorage.setItem('triedVer',m[1]); }catch(_){}
+    location.replace('./?v='+encodeURIComponent(m[1]));
+  }catch(_){}
+}
+checkUpdate();
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkUpdate(); });
 
 if(sb) sb.auth.getSession().then(({data})=>{ if(data.session) start(data.session); });
 }
