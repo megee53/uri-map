@@ -39,7 +39,8 @@ drop policy if exists "members delete photos" on storage.objects;
 create policy "members delete photos" on storage.objects
   for delete to authenticated using (bucket_id = 'photos');
 
--- (이미 위 SQL을 실행한 적이 있다면 아래 세 줄만 실행하면 돼요)
+-- (이미 위 SQL을 실행한 적이 있다면 아래 네 줄만 실행하면 돼요)
 alter table public.visits add column if not exists kind text not null default 'visited';
 alter table public.visits alter column visit_date drop not null;
 alter table public.visits add column if not exists category text;
+alter table public.visits add column if not exists course_order int;
