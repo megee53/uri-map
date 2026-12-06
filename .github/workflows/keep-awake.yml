@@ -19,7 +19,7 @@ jobs:
           KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           curl -fsS "$URL/rest/v1/visits?select=id&limit=1" \
-            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" > /dev/null
+            -H "apikey: $KEY" > /dev/null
           echo "ok"
 
       - uses: actions/checkout@v4
