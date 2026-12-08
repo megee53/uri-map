@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261208-16">
+<meta name="app-version" content="20261208-17">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -80,6 +80,9 @@ button{cursor:pointer}
 .cmt-in .btn{flex:none}
 .thread .hint{margin:0}
 .card{position:relative}
+.newc{color:#fff!important;background:#ff2d2d;border-radius:8px;padding:0 7px;font-weight:700;font-size:12px}
+.bub.fresh{box-shadow:0 0 0 2px #ff2d2d}
+.bub .nw{color:#ff2d2d;font-weight:700;font-size:11px}
 .dot{position:absolute;top:8px;right:8px;width:12px;height:12px;border-radius:50%;background:#ff2d2d;box-shadow:0 0 0 2px #fff}
 .gal button{position:relative}
 .gal .dot{top:6px;right:6px}
@@ -486,6 +489,13 @@ function isUnread(r){
   const seen=reads.get(r.id); if(!seen) return true;
   return tms(seen) < Math.max(...ev)-1000;
 }
+function newCmt(r){
+  if(!me) return '';
+  const seen=tms(reads.get(r.id));
+  if(r.reply&&r.created_by_email&&r.created_by_email!==me.email&&tms(r.reply_at)>seen+1000) return '새 답글';
+  if(r.comment&&r.comment_by&&r.comment_by!==me.email&&tms(r.comment_at)>seen+1000) return '새 댓글';
+  return '';
+}
 async function markRead(ids){
   ids=ids.filter(Boolean); if(!ids.length||!me) return;
   const now=new Date().toISOString(); ids.forEach(id=>reads.set(id,now));
@@ -528,9 +538,11 @@ function tone(email){
   const keys=Object.keys(C.NAMES||{}); const i=keys.indexOf(email);
   return i===1?'pink':'sky';
 }
-function bubble(who,when,text,side,extra,delType){
+let freshSeen=0;
+function bubble(who,when,text,side,extra,delType,at){
   const del=delType?`<button type="button" data-cdel="${delType}" class="${cmtArmed===delType?'on':''}">${cmtArmed===delType?'한 번 더 누르면 삭제':'삭제'}</button>`:'';
-  return `<div class="bub ${side} ${tone(who)} ${extra||''}"><div class="bub-h"><b>${esc(nameOf(who))}</b>${when?`<span>${esc(when)}</span>`:''}${del}</div><p>${esc(text)}</p></div>`;
+  const fresh=at&&me&&who!==me.email&&tms(at)>freshSeen+1000;
+  return `<div class="bub ${side} ${tone(who)} ${extra||''}${fresh?' fresh':''}"><div class="bub-h"><b>${esc(nameOf(who))}</b>${when?`<span>${esc(when)}</span>`:''}${fresh?'<span class="nw">NEW</span>':''}${del}</div><p>${esc(text)}</p></div>`;
 }
 function threadHtml(r){
   const mine=me&&me.email, author=r.created_by_email;
@@ -538,8 +550,8 @@ function threadHtml(r){
   const canReply=r.comment&&!r.reply&&mine&&mine===author;
   let h='<div class="thread">';
   if(r.memo) h+=bubble(author,'',r.memo,'left','memo');
-  if(r.comment) h+=bubble(r.comment_by,tfmt(r.comment_at),r.comment,'right','',r.comment_by===mine&&!r.reply?'comment':'');
-  if(r.reply) h+=bubble(author,tfmt(r.reply_at),r.reply,'left','',author===mine?'reply':'');
+  if(r.comment) h+=bubble(r.comment_by,tfmt(r.comment_at),r.comment,'right','',r.comment_by===mine&&!r.reply?'comment':'',r.comment_at);
+  if(r.reply) h+=bubble(author,tfmt(r.reply_at),r.reply,'left','',author===mine?'reply':'',r.reply_at);
   if(canComment||canReply){
     h+=`<div class="cmt-in"><textarea id="cmtIn" maxlength="300" placeholder="${canComment?esc(nameOf(author))+' 님에게 댓글 남기기 (한 번만 쓸 수 있어요)':esc(nameOf(r.comment_by))+' 님에게 답글 남기기 (한 번만 쓸 수 있어요)'}"></textarea><button type="button" class="btn main" id="cmtBtn" data-ctype="${canComment?'comment':'reply'}">등록</button></div>`;
   } else if(!r.comment && author && mine===author){
@@ -575,6 +587,7 @@ $('pView').addEventListener('click',async e=>{
 function openView(id, pan, keepScroll, nav){
   const r=rows.find(x=>x.id===id); if(!r) return;
   if(pan) focusPin(r);
+  if(!keepScroll) freshSeen=tms(reads.get(r.id));
   if(isUnread(r)) markRead([r.id]);
   showSel(r.lat,r.lng,r.kind,r.id);
   const ph=Array.isArray(r.photos)?r.photos:[];
@@ -791,7 +804,7 @@ function monthHead(m){ const [y,mo]=String(m).split('-'); return `<h3 class="mon
 function card(r){
   const p=(r.photos||[])[0];
   const when=r.kind==='wish'?(r.created_at?'추가 '+fmt(String(r.created_at).slice(0,10)):''):fmt(r.visit_date);
-  return `<button type="button" class="card" data-open="${esc(r.id)}">${isUnread(r)?'<span class="dot" aria-label="새 기록"></span>':''}${p?`<img src="${esc(photoUrl(p))}" alt="" loading="lazy">`:'<span class="noimg"></span>'}<span><b class="ct">${esc(r.name)}</b><span class="meta">${r.category?`<span>${esc(r.category)}</span>`:''}${when?`<span>${esc(when)}</span>`:''}${r.created_by_email?`<span>${esc(nameOf(r.created_by_email))}</span>`:''}${r.comment?`<span>댓글 ${r.reply?2:1}</span>`:''}</span>${r.address?`<span class="addr" style="display:block">${esc(r.address)}</span>`:''}</span></button>`;
+  return `<button type="button" class="card" data-open="${esc(r.id)}">${isUnread(r)?'<span class="dot" aria-label="새 기록"></span>':''}${p?`<img src="${esc(photoUrl(p))}" alt="" loading="lazy">`:'<span class="noimg"></span>'}<span><b class="ct">${esc(r.name)}</b><span class="meta">${r.category?`<span>${esc(r.category)}</span>`:''}${when?`<span>${esc(when)}</span>`:''}${r.created_by_email?`<span>${esc(nameOf(r.created_by_email))}</span>`:''}${newCmt(r)?`<span class="newc">${newCmt(r)}</span>`:(r.comment?`<span>댓글 ${r.reply?2:1}</span>`:'')}</span>${r.address?`<span class="addr" style="display:block">${esc(r.address)}</span>`:''}</span></button>`;
 }
 function galBox(){ return `<div class="galchk"><label><input type="checkbox" data-g="v" ${galV?'checked':''}> 다녀온 곳</label><label><input type="checkbox" data-g="w" ${galW?'checked':''}> 가고 싶은 곳</label></div>`; }
 function renderList(){
