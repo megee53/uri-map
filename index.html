@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261206-11">
+<meta name="app-version" content="20261208-12">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -47,6 +47,13 @@ button{cursor:pointer}
 .tabs{display:flex;gap:6px;margin:6px 0 10px}
 .tabs button{flex:1;min-height:42px;border:1.5px solid var(--line);background:#fff;border-radius:10px;font-size:14px;font-weight:500;padding:0 4px}
 .tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sel{position:relative;pointer-events:none}
+.sel img{position:relative;width:100%;height:100%;display:block;transform-origin:50% 100%;animation:beat 1.4s ease-in-out infinite;filter:drop-shadow(0 6px 6px rgba(0,0,0,.3))}
+.sel .ring{position:absolute;left:50%;bottom:-9px;width:46px;height:18px;margin-left:-23px;border-radius:50%;border:3px solid #e8463a;background:rgba(232,70,58,.15);opacity:0;animation:ring 1.8s ease-out infinite}
+.sel .ring.r2{animation-delay:.9s}
+.sel.wish .ring{border-color:#2f7bf0;background:rgba(47,123,240,.15)}
+@keyframes beat{0%,100%{transform:translateY(0) scale(1)}18%{transform:translateY(-3px) scale(1.12)}32%{transform:translateY(0) scale(.98)}46%{transform:translateY(-2px) scale(1.07)}64%{transform:translateY(0) scale(1)}}
+@keyframes ring{0%{transform:scale(.3);opacity:.9}100%{transform:scale(2.1);opacity:0}}
 .card{position:relative}
 .dot{position:absolute;top:8px;right:8px;width:12px;height:12px;border-radius:50%;background:#ff2d2d;box-shadow:0 0 0 2px #fff}
 .gal button{position:relative}
@@ -254,6 +261,7 @@ let map=null, kk=null, geocoder=null, places=null, markers=new Map();
 let rows=[], me=null, channel=null, lastSig='', courseDrag=false, skipClick=false;
 let formKind='visited', tab='visited', wishImg=null, visitImg=null;
 let editing=null, coords=null, items=[], removed=[], armed=null, armT=null;
+let selOv=null, selId=null, selIcons={};
 let galV=true, galW=false, reads=new Map(), lastUnread=-1;
 const BASE_CATS=['카페','맛집','여행','전시']; let cat='all', formCat='', courseLine=null, courseNums=[];
 
@@ -268,6 +276,7 @@ function paint(){
     el.classList.toggle('hidden', p!==top);
   }
   if(top!=='pView') clearCourse();
+  if(top!=='pView'&&top!=='pForm') clearSel();
   if(top==='pList' && $('pList').dataset.sy) $('pList').scrollTop=+$('pList').dataset.sy;
   document.body.classList.toggle('panel-open', !!top);
   $('bList').classList.toggle('on', top==='pList');
@@ -301,6 +310,8 @@ async function initMap(){
   // config.js의 ICONS에 내 아이콘 파일을 적으면 그 이미지로 핀을 그려요
   const IC=C.ICONS||{}, W=+IC.width||46, H=+IC.height||44, WS=+IC.wishScale||0.6;
   const mkImg=(src,k)=>{ const w=Math.round(W*k), h=Math.round(H*k); return new kk.MarkerImage(src,new kk.Size(w,h),{offset:new kk.Point(Math.round(w/2),h)}); };
+  const redPin='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(pin.replace('#f29a3d','#e8463a').replace('#c8640a','#a82a20'));
+  selIcons={visited:{src:IC.visited||redPin,w:IC.visited?W:30,h:IC.visited?H:42},wish:{src:IC.wish||('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(pin)),w:IC.wish?Math.round(W*WS):30,h:IC.wish?Math.round(H*WS):42}};
   if(IC.visited) visitImg=mkImg(IC.visited,1);
   if(IC.wish) wishImg=mkImg(IC.wish,WS);
   if(IC.visited||IC.wish){
@@ -327,9 +338,27 @@ function drawMarkers(fit){
     const opt={position:pos,title:String(r.name||''),map}; if(r.kind==='wish'&&wishImg){ opt.image=wishImg; opt.zIndex=1; } else { if(visitImg) opt.image=visitImg; opt.zIndex=2; }
     const mk=new kk.Marker(opt);
     kk.event.addListener(mk,'click',()=>openView(r.id,false,false,'root'));
+    if(selId===r.id) mk.setMap(null);
     markers.set(r.id,mk); bounds.extend(pos); n++;
   }
   if(fit && n) { if(n===1) { map.setCenter(bounds.getSouthWest()); map.setLevel(4); } else map.setBounds(bounds, 80, 40, 120, 40); }
+}
+// 지금 보고 있는 곳: 하트가 두근거리고 바닥에 물결이 퍼져요
+function clearSel(){
+  if(selOv){ selOv.setMap(null); selOv=null; }
+  if(selId&&markers.get(selId)) markers.get(selId).setMap(map);
+  selId=null;
+}
+function showSel(lat,lng,kind,id){
+  clearSel(); if(!map||typeof lat!=='number'||typeof lng!=='number') return;
+  const ic=selIcons[kind==='wish'?'wish':'visited']||selIcons.visited; if(!ic) return;
+  const k=kind==='wish'?1.5:1.2, w=Math.round(ic.w*k), h=Math.round(ic.h*k);
+  const el=document.createElement('div'); el.className='sel'+(kind==='wish'?' wish':''); el.style.width=w+'px'; el.style.height=h+'px';
+  const ring=document.createElement('span'); ring.className='ring'; const ring2=document.createElement('span'); ring2.className='ring r2';
+  const img=document.createElement('img'); img.src=ic.src; img.alt='';
+  el.append(ring,ring2,img);
+  if(id&&markers.get(id)){ markers.get(id).setMap(null); selId=id; }
+  selOv=new kk.CustomOverlay({position:new kk.LatLng(lat,lng),content:el,xAnchor:0.5,yAnchor:1,zIndex:20}); selOv.setMap(map);
 }
 function focusPin(r){
   if(!map||typeof r.lat!=='number') return;
@@ -437,6 +466,7 @@ function openView(id, pan, keepScroll, nav){
   const r=rows.find(x=>x.id===id); if(!r) return;
   if(pan) focusPin(r);
   if(isUnread(r)) markRead([r.id]);
+  showSel(r.lat,r.lng,r.kind,r.id);
   const ph=Array.isArray(r.photos)?r.photos:[];
   const v=$('pView'); v.dataset.id=id;
   const kakaoLink = typeof r.lat==='number'
@@ -531,6 +561,7 @@ $('fResults').addEventListener('click',e=>{
   const b=e.target.closest('[data-i]'); if(!b) return; const p=$('fResults')._data[+b.dataset.i]; if(!p) return;
   $('fName').value=p.place_name; const a=p.road_address_name||p.address_name; $('fAddr').value=a;
   coords={lat:+p.y,lng:+p.x,addr:a}; setLoc('지도 위치 확인됨',true);
+  showSel(coords.lat,coords.lng,formKind,editing);
   $('fResults').classList.add('hidden');
   if(map) focusPin({lat:coords.lat,lng:coords.lng});
 });
