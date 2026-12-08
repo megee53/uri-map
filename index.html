@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261208-17">
+<meta name="app-version" content="20261208-18">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -248,6 +248,7 @@ input:focus,textarea:focus{outline:3px solid rgba(31,99,224,.25);border-color:va
   </form>
   <div class="btns" style="margin-top:24px"><button class="btn sub" type="button" id="bOut" style="flex:1">로그아웃</button></div>
   <p class="hint">한 번 로그인하면 로그아웃하기 전까지 이 기기에서 계속 로그인돼 있어요.</p>
+  <p class="hint" id="verTxt"></p>
 </section>
 
 <!-- 로그인 -->
@@ -863,7 +864,7 @@ $('lf').addEventListener('submit',async e=>{
   start(data.session);
 });
 $('bOut').addEventListener('click',async()=>{ await sb.auth.signOut(); location.reload(); });
-$('bMe').addEventListener('click',()=>{ if(topIs('pMe')) return hideAll(); $('meWho').textContent=me?`${nameOf(me.email)} (${me.email})`:''; $('pwf').reset(); $('pwMsg').textContent=''; go('pMe',true); });
+$('bMe').addEventListener('click',()=>{ if(topIs('pMe')) return hideAll(); $('meWho').textContent=me?`${nameOf(me.email)} (${me.email})`:''; $('verTxt').textContent='앱 버전 '+((document.querySelector('meta[name=app-version]')||{}).content||''); $('pwf').reset(); $('pwMsg').textContent=''; go('pMe',true); });
 $('pwf').addEventListener('submit',async e=>{
   e.preventDefault(); const a=$('pw1').value,b=$('pw2').value,m=$('pwMsg');
   const say=(t,err)=>{ m.textContent=t; m.className='msg'+(err?' err':''); };
