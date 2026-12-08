@@ -15,8 +15,9 @@
 <link rel="icon" type="image/png" href="pin-visited.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
+<meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261208-18">
+<meta name="app-version" content="20261208-20">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{--red:#e8463a;--redd:#c9322a;--ink:#1e1916;--mute:#6f6560;--line:#eee3de;--soft:#fff1ee;--bg:#fff;--blue:#1f63e0}
+:root{color-scheme:only light;--red:#e8463a;--redd:#c9322a;--ink:#1e1916;--mute:#6f6560;--line:#eee3de;--soft:#fff1ee;--bg:#fff;--blue:#1f63e0}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden}
 body{font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:#f3f1ee}
@@ -80,6 +81,11 @@ button{cursor:pointer}
 .cmt-in .btn{flex:none}
 .thread .hint{margin:0}
 .card{position:relative}
+.cc{border-radius:8px;padding:0 7px;font-weight:700;font-size:12px;white-space:nowrap}
+.cc.c0{background:#ffe3e0;color:#c9322a!important}
+.cc.c1{background:#f3857c;color:#fff!important}
+.cc.c2{background:#c9322a;color:#fff!important}
+.star{width:18px;height:18px;margin-left:5px;vertical-align:-2px;fill:#ffc21a;stroke:#e0a200;stroke-width:1.2;stroke-linejoin:round}
 .newc{color:#fff!important;background:#ff2d2d;border-radius:8px;padding:0 7px;font-weight:700;font-size:12px}
 .bub.fresh{box-shadow:0 0 0 2px #ff2d2d}
 .bub .nw{color:#ff2d2d;font-weight:700;font-size:11px}
@@ -805,7 +811,7 @@ function monthHead(m){ const [y,mo]=String(m).split('-'); return `<h3 class="mon
 function card(r){
   const p=(r.photos||[])[0];
   const when=r.kind==='wish'?(r.created_at?'추가 '+fmt(String(r.created_at).slice(0,10)):''):fmt(r.visit_date);
-  return `<button type="button" class="card" data-open="${esc(r.id)}">${isUnread(r)?'<span class="dot" aria-label="새 기록"></span>':''}${p?`<img src="${esc(photoUrl(p))}" alt="" loading="lazy">`:'<span class="noimg"></span>'}<span><b class="ct">${esc(r.name)}</b><span class="meta">${r.category?`<span>${esc(r.category)}</span>`:''}${when?`<span>${esc(when)}</span>`:''}${r.created_by_email?`<span>${esc(nameOf(r.created_by_email))}</span>`:''}${newCmt(r)?`<span class="newc">${newCmt(r)}</span>`:(r.comment?`<span>댓글 ${r.reply?2:1}</span>`:'')}</span>${r.address?`<span class="addr" style="display:block">${esc(r.address)}</span>`:''}</span></button>`;
+  return `<button type="button" class="card" data-open="${esc(r.id)}">${isUnread(r)?'<span class="dot" aria-label="새 기록"></span>':''}${p?`<img src="${esc(photoUrl(p))}" alt="" loading="lazy">`:'<span class="noimg"></span>'}<span><b class="ct">${esc(r.name)}${r.reply?'<svg class="star" viewBox="0 0 24 24" aria-label="댓글 완료"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z"/></svg>':''}</b><span class="meta">${r.category?`<span>${esc(r.category)}</span>`:''}${when?`<span>${esc(when)}</span>`:''}${r.created_by_email?`<span>${esc(nameOf(r.created_by_email))}</span>`:''}${(()=>{const n=r.reply?2:r.comment?1:0;return `<span class="cc c${n}">댓글 ${n}</span>`})()}${newCmt(r)?`<span class="newc">${newCmt(r)}</span>`:''}</span>${r.address?`<span class="addr" style="display:block">${esc(r.address)}</span>`:''}</span></button>`;
 }
 function galBox(){ return `<div class="galchk"><label><input type="checkbox" data-g="v" ${galV?'checked':''}> 다녀온 곳</label><label><input type="checkbox" data-g="w" ${galW?'checked':''}> 가고 싶은 곳</label></div>`; }
 function renderList(){
