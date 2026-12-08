@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261208-20">
+<meta name="app-version" content="20261208-21">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -174,6 +174,7 @@ input:focus,textarea:focus{outline:3px solid rgba(31,99,224,.25);border-color:va
 .memo{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .acts a,.acts button{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:#fff;text-decoration:none;color:var(--ink);font-size:14px;font-weight:500}
+.acts a.nv{border-color:#03c75a;color:#02853c;font-weight:700}
 .acts .del{margin-left:auto}.acts .del.on{background:var(--red);border-color:var(--red);color:#fff}
 .month{font-size:20px;color:var(--redd);margin:18px 0 8px}
 .card{display:flex;gap:12px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
@@ -602,6 +603,7 @@ function openView(id, pan, keepScroll, nav){
   const kakaoLink = typeof r.lat==='number'
     ? `https://map.kakao.com/link/map/${encodeURIComponent(r.name||'장소')},${r.lat},${r.lng}`
     : `https://map.kakao.com/link/search/${encodeURIComponent(r.address||r.name||'')}`;
+  const naverLink='https://map.naver.com/p/search/'+encodeURIComponent([r.name,String(r.address||'').split(/\s+/).slice(0,2).join(' ')].filter(Boolean).join(' '));
   v.innerHTML=`<div class="sheet-head"><h2>${esc(r.name)}</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
   ${r.kind==='wish'?'<span class="tag">가고 싶은 곳</span>':''}${r.category?`<span class="cat">${esc(r.category)}</span>`:''}
   ${ph.length?`<div class="strip${ph.length>1?' many':''}">${ph.map(p=>`<img src="${esc(photoUrl(p))}" alt="${esc(r.name)} 사진" loading="lazy" data-z>`).join('')}</div>`:''}
@@ -609,7 +611,7 @@ function openView(id, pan, keepScroll, nav){
   ${r.address?`<div class="addr">${esc(r.address)}</div>`:''}
   ${typeof r.lat!=='number'?`<div class="hint">주소로 위치를 찾지 못해 지도에 핀이 없어요. 수정에서 주소를 고쳐주세요.</div>`:''}
   ${threadHtml(r)}
-  <div class="acts">${r.kind==='wish'?`<button type="button" class="went" data-went="${esc(r.id)}">다녀왔어요</button>`:''}<a href="${esc(kakaoLink)}" target="_blank" rel="noopener">카카오맵에서 열기</a><button type="button" data-edit="${esc(r.id)}">수정</button><button type="button" class="del${armed===r.id?' on':''}" data-del="${esc(r.id)}">${armed===r.id?'한 번 더 누르면 삭제':'삭제'}</button></div>`;
+  <div class="acts">${r.kind==='wish'?`<button type="button" class="went" data-went="${esc(r.id)}">다녀왔어요</button>`:''}<a class="nv" href="${esc(naverLink)}" target="_blank" rel="noopener">영업시간 보기</a><a href="${esc(kakaoLink)}" target="_blank" rel="noopener">카카오맵에서 열기</a><button type="button" data-edit="${esc(r.id)}">수정</button><button type="button" class="del${armed===r.id?' on':''}" data-del="${esc(r.id)}">${armed===r.id?'한 번 더 누르면 삭제':'삭제'}</button></div>`;
   const draft=keepDraft;
   if(draft&&$('cmtIn')) $('cmtIn').value=draft;
   const day=sameDay(r);
