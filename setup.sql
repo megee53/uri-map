@@ -58,3 +58,10 @@ alter table public.visit_reads enable row level security;
 drop policy if exists "own reads" on public.visit_reads;
 create policy "own reads" on public.visit_reads
   for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- 댓글 (상대방 댓글 1개 + 작성자 답글 1개)
+alter table public.visits add column if not exists comment text;
+alter table public.visits add column if not exists comment_by text;
+alter table public.visits add column if not exists comment_at timestamptz;
+alter table public.visits add column if not exists reply text;
+alter table public.visits add column if not exists reply_at timestamptz;

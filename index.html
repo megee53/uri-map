@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261208-14">
+<meta name="app-version" content="20261208-15">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -54,6 +54,26 @@ button{cursor:pointer}
 .sel.wish .ring{border-color:#2f7bf0;background:rgba(47,123,240,.15)}
 @keyframes beat{0%,100%{transform:translateY(0) scale(1)}18%{transform:translateY(-3px) scale(1.12)}32%{transform:translateY(0) scale(.98)}46%{transform:translateY(-2px) scale(1.07)}64%{transform:translateY(0) scale(1)}}
 @keyframes ring{0%{transform:scale(.3);opacity:.9}100%{transform:scale(2.1);opacity:0}}
+.dlg{position:fixed;inset:0;z-index:80;background:rgba(20,15,12,.5);display:flex;align-items:center;justify-content:center;padding:20px}
+.dlg-box{background:#fff;border-radius:18px;padding:20px;width:100%;max-width:380px;box-shadow:0 20px 50px -20px rgba(0,0,0,.5)}
+.dlg-box h3{font-size:22px;margin-bottom:6px}
+.dlg-box p{margin:0 0 12px;color:var(--mute);font-size:14px}
+.dup{display:block;width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.dup b{display:block}.dup small{color:var(--mute)}
+.dlg-box .btns{flex-direction:column}
+.cmts{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.cmts h3{font-size:18px;margin-bottom:8px}
+.cmt{background:var(--soft);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.cmt.re{margin-left:22px;background:#f4f1ee;position:relative}
+.cmt.re::before{content:"↳";position:absolute;left:-18px;top:8px;color:var(--mute)}
+.cmt-h{display:flex;gap:8px;align-items:baseline;font-size:13px;color:var(--mute);margin-bottom:2px}
+.cmt-h b{color:var(--ink);font-size:14px}
+.cmt-h button{margin-left:auto;border:0;background:none;color:var(--mute);font-size:12px;padding:2px 4px}
+.cmt-h button.on{color:var(--redd);font-weight:700}
+.cmt p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.cmt-in{display:flex;gap:8px;align-items:flex-end}
+.cmt-in textarea{min-height:46px;height:46px;flex:1}
+.cmt-in .btn{flex:none}
 .card{position:relative}
 .dot{position:absolute;top:8px;right:8px;width:12px;height:12px;border-radius:50%;background:#ff2d2d;box-shadow:0 0 0 2px #fff}
 .gal button{position:relative}
@@ -235,6 +255,14 @@ input:focus,textarea:focus{outline:3px solid rgba(31,99,224,.25);border-color:va
 </div>
 
 <div class="lb hidden" id="lb"><img id="lbImg" alt=""></div>
+<div class="dlg hidden" id="dupDlg" role="dialog" aria-modal="true" aria-labelledby="dupT">
+  <div class="dlg-box">
+    <h3 id="dupT">중복된 장소예요</h3>
+    <p>이미 등록된 장소가 있어요. 확인하시겠어요?</p>
+    <div id="dupList"></div>
+    <div class="btns"><button type="button" class="btn main" id="dupYes">예, 기존 기록 보기</button><button type="button" class="btn sub" id="dupNo">아니요, 새로 저장하기</button><button type="button" class="btn sub" id="dupCancel" style="background:none">취소</button></div>
+  </div>
+</div>
 <div class="toast hidden" id="toast" role="status"></div>
 
 <script>
@@ -445,9 +473,13 @@ function drawCourse(day){
 const tms=v=>{ const t=Date.parse(v||''); return isNaN(t)?0:t; };
 function isUnread(r){
   if(!me) return false;
-  const editor=r.updated_by_email||r.created_by_email; if(!editor||editor===me.email) return false;
+  const ev=[];
+  const editor=r.updated_by_email||r.created_by_email; if(editor&&editor!==me.email) ev.push(tms(r.updated_at||r.created_at));
+  if(r.comment&&r.comment_by&&r.comment_by!==me.email) ev.push(tms(r.comment_at));
+  if(r.reply&&r.created_by_email&&r.created_by_email!==me.email) ev.push(tms(r.reply_at));
+  if(!ev.length) return false;
   const seen=reads.get(r.id); if(!seen) return true;
-  return tms(seen) < tms(r.updated_at||r.created_at)-1000;
+  return tms(seen) < Math.max(...ev)-1000;
 }
 async function markRead(ids){
   ids=ids.filter(Boolean); if(!ids.length||!me) return;
@@ -482,6 +514,53 @@ async function load(){
   if(!$('pView').classList.contains('hidden')){ const id=$('pView').dataset.id; if(rows.some(r=>r.id===id)) openView(id,false,true); else back(); }
 }
 
+/* ── 댓글 (상대방 1번 → 작성자 답글 1번) ── */
+let cmtArmed=null;
+const tfmt=v=>{ const d=new Date(v); if(isNaN(d)) return ''; return `${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
+function commentsHtml(r){
+  const mine=me&&me.email, author=r.created_by_email;
+  const canComment=!r.comment&&author&&mine&&mine!==author;
+  const canReply=r.comment&&!r.reply&&mine&&mine===author;
+  let h='<div class="cmts"><h3>댓글</h3>';
+  if(r.comment){
+    const del=r.comment_by===mine&&!r.reply;
+    h+=`<div class="cmt"><div class="cmt-h"><b>${esc(nameOf(r.comment_by))}</b><span>${esc(tfmt(r.comment_at))}</span>${del?`<button type="button" data-cdel="comment" class="${cmtArmed==='comment'?'on':''}">${cmtArmed==='comment'?'한 번 더 누르면 삭제':'삭제'}</button>`:''}</div><p>${esc(r.comment)}</p></div>`;
+  }
+  if(r.reply){
+    const del=author===mine;
+    h+=`<div class="cmt re"><div class="cmt-h"><b>${esc(nameOf(author))}</b><span>${esc(tfmt(r.reply_at))}</span>${del?`<button type="button" data-cdel="reply" class="${cmtArmed==='reply'?'on':''}">${cmtArmed==='reply'?'한 번 더 누르면 삭제':'삭제'}</button>`:''}</div><p>${esc(r.reply)}</p></div>`;
+  }
+  if(canComment||canReply){
+    h+=`<div class="cmt-in"><textarea id="cmtIn" maxlength="300" placeholder="${canComment?esc(nameOf(author))+' 님에게 댓글 남기기 (한 번만 쓸 수 있어요)':esc(nameOf(r.comment_by))+' 님에게 답글 남기기 (한 번만 쓸 수 있어요)'}"></textarea><button type="button" class="btn main" id="cmtBtn" data-ctype="${canComment?'comment':'reply'}">등록</button></div>`;
+  } else if(!r.comment){
+    h+=`<p class="hint" style="margin:0">${author&&mine===author?'상대방이 댓글을 남기면 여기에 보여요.':'아직 댓글이 없어요.'}</p>`;
+  }
+  return h+'</div>';
+}
+$('pView').addEventListener('click',async e=>{
+  const id=$('pView').dataset.id, r=rows.find(x=>x.id===id); if(!r) return;
+  const send=e.target.closest('#cmtBtn');
+  if(send){
+    const text=$('cmtIn').value.trim(); if(!text){ $('cmtIn').focus(); return; }
+    const type=send.dataset.ctype, now=new Date().toISOString(); send.disabled=true;
+    const body=type==='comment'?{comment:text,comment_by:me.email,comment_at:now}:{reply:text,reply_at:now};
+    const {data,error}=await sb.from('visits').update(body).eq('id',id).is(type,null).select();
+    if(error||!data||!data.length){ send.disabled=false; toast('등록하지 못했어요. 이미 다른 댓글이 달렸을 수 있어요.'); lastSig=''; load(); return; }
+    Object.assign(r,body); $('cmtIn').value=''; openView(id,false,true); lastSig=''; renderList(); toast(type==='comment'?'댓글을 남겼어요.':'답글을 남겼어요.');
+    return;
+  }
+  const del=e.target.closest('[data-cdel]');
+  if(del){
+    const type=del.dataset.cdel;
+    if(cmtArmed!==type){ cmtArmed=type; openView(id,false,true); setTimeout(()=>{ if(cmtArmed===type){ cmtArmed=null; if($('pView').dataset.id===id) openView(id,false,true); } },4000); return; }
+    cmtArmed=null;
+    const body=type==='comment'?{comment:null,comment_by:null,comment_at:null}:{reply:null,reply_at:null};
+    const {error}=await sb.from('visits').update(body).eq('id',id);
+    if(error){ toast('삭제하지 못했어요.'); return; }
+    Object.assign(r,body); openView(id,false,true); lastSig=''; renderList(); toast('삭제했어요.');
+  }
+});
+
 /* ── 상세 보기 ── */
 function openView(id, pan, keepScroll, nav){
   const r=rows.find(x=>x.id===id); if(!r) return;
@@ -489,7 +568,7 @@ function openView(id, pan, keepScroll, nav){
   if(isUnread(r)) markRead([r.id]);
   showSel(r.lat,r.lng,r.kind,r.id);
   const ph=Array.isArray(r.photos)?r.photos:[];
-  const v=$('pView'); v.dataset.id=id;
+  const v=$('pView'); const prevId=v.dataset.id; const keepDraft=$('cmtIn')&&prevId===id?$('cmtIn').value:''; v.dataset.id=id;
   const kakaoLink = typeof r.lat==='number'
     ? `https://map.kakao.com/link/map/${encodeURIComponent(r.name||'장소')},${r.lat},${r.lng}`
     : `https://map.kakao.com/link/search/${encodeURIComponent(r.address||r.name||'')}`;
@@ -501,6 +580,9 @@ function openView(id, pan, keepScroll, nav){
   ${typeof r.lat!=='number'?`<div class="hint">주소로 위치를 찾지 못해 지도에 핀이 없어요. 수정에서 주소를 고쳐주세요.</div>`:''}
   ${r.memo?`<p class="memo">${esc(r.memo)}</p>`:''}
   <div class="acts">${r.kind==='wish'?`<button type="button" class="went" data-went="${esc(r.id)}">다녀왔어요</button>`:''}<a href="${esc(kakaoLink)}" target="_blank" rel="noopener">카카오맵에서 열기</a><button type="button" data-edit="${esc(r.id)}">수정</button><button type="button" class="del${armed===r.id?' on':''}" data-del="${esc(r.id)}">${armed===r.id?'한 번 더 누르면 삭제':'삭제'}</button></div>`;
+  const draft=keepDraft;
+  v.insertAdjacentHTML('beforeend',commentsHtml(r));
+  if(draft&&$('cmtIn')) $('cmtIn').value=draft;
   const day=sameDay(r);
   if(day.length>1){
     v.insertAdjacentHTML('beforeend',`<div class="course"><h3>그날의 코스 · ${day.length}곳</h3><p class="hint" style="margin:-4px 0 6px">꾹 누른 채 위아래로 끌면 순서를 바꿀 수 있어요.</p><ol id="courseList">${day.map((x,i)=>`<li data-ci="${i}" data-id="${esc(x.id)}"><button type="button" data-course="${esc(x.id)}" class="${x.id===r.id?'me':''}"><span class="num">${i+1}</span>${esc(x.name)}</button></li>`).join('')}</ol></div>`);
@@ -646,6 +728,12 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString
 $('f').addEventListener('submit',async e=>{
   e.preventDefault();
   const name=$('fName').value.trim(); if(!name){ setMsg('상호명을 적어주세요.',true); $('fName').focus(); return; }
+  if(!editing && !skipDup){
+    const nm=x=>String(x||'').replace(/\s+/g,'').toLowerCase(), a=nm($('fAddr').value);
+    const dups=rows.filter(x=>nm(x.name)===nm(name)||(a&&nm(x.address)===a));
+    if(dups.length){ showDup(dups); return; }
+  }
+  skipDup=false;
   const btn=$('fSave'); btn.disabled=true;
   try{
     const addr=$('fAddr').value.trim();
@@ -672,6 +760,21 @@ $('f').addEventListener('submit',async e=>{
   finally{ btn.disabled=false; }
 });
 
+/* ── 중복 장소 확인 ── */
+let skipDup=false, dupFirst=null;
+function showDup(d){
+  dupFirst=d[0].id;
+  $('dupList').innerHTML=d.slice(0,5).map(x=>`<button type="button" class="dup" data-dup="${esc(x.id)}"><b>${esc(x.name)}</b><small>${esc([x.kind==='wish'?'가고 싶은 곳':fmt(x.visit_date),x.address].filter(Boolean).join(' · '))}</small></button>`).join('');
+  $('dupDlg').classList.remove('hidden'); $('dupYes').focus();
+}
+function closeDup(){ $('dupDlg').classList.add('hidden'); }
+function goDup(id){ closeDup(); items.forEach(it=>it.url&&URL.revokeObjectURL(it.url)); items=[]; openView(id,true,false,'root'); }
+$('dupYes').addEventListener('click',()=>goDup(dupFirst));
+$('dupList').addEventListener('click',e=>{ const b=e.target.closest('[data-dup]'); if(b) goDup(b.dataset.dup); });
+$('dupNo').addEventListener('click',()=>{ closeDup(); skipDup=true; $('f').requestSubmit(); });
+$('dupCancel').addEventListener('click',closeDup);
+$('dupDlg').addEventListener('click',e=>{ if(e.target.id==='dupDlg') closeDup(); });
+
 /* ── 모아보기 ── */
 let lq='';
 const dayOf=r=>r.visit_date||String(r.created_at||'').slice(0,10);
@@ -679,7 +782,7 @@ function monthHead(m){ const [y,mo]=String(m).split('-'); return `<h3 class="mon
 function card(r){
   const p=(r.photos||[])[0];
   const when=r.kind==='wish'?(r.created_at?'추가 '+fmt(String(r.created_at).slice(0,10)):''):fmt(r.visit_date);
-  return `<button type="button" class="card" data-open="${esc(r.id)}">${isUnread(r)?'<span class="dot" aria-label="새 기록"></span>':''}${p?`<img src="${esc(photoUrl(p))}" alt="" loading="lazy">`:'<span class="noimg"></span>'}<span><b class="ct">${esc(r.name)}</b><span class="meta">${r.category?`<span>${esc(r.category)}</span>`:''}${when?`<span>${esc(when)}</span>`:''}${r.created_by_email?`<span>${esc(nameOf(r.created_by_email))}</span>`:''}</span>${r.address?`<span class="addr" style="display:block">${esc(r.address)}</span>`:''}</span></button>`;
+  return `<button type="button" class="card" data-open="${esc(r.id)}">${isUnread(r)?'<span class="dot" aria-label="새 기록"></span>':''}${p?`<img src="${esc(photoUrl(p))}" alt="" loading="lazy">`:'<span class="noimg"></span>'}<span><b class="ct">${esc(r.name)}</b><span class="meta">${r.category?`<span>${esc(r.category)}</span>`:''}${when?`<span>${esc(when)}</span>`:''}${r.created_by_email?`<span>${esc(nameOf(r.created_by_email))}</span>`:''}${r.comment?`<span>댓글 ${r.reply?2:1}</span>`:''}</span>${r.address?`<span class="addr" style="display:block">${esc(r.address)}</span>`:''}</span></button>`;
 }
 function galBox(){ return `<div class="galchk"><label><input type="checkbox" data-g="v" ${galV?'checked':''}> 다녀온 곳</label><label><input type="checkbox" data-g="w" ${galW?'checked':''}> 가고 싶은 곳</label></div>`; }
 function renderList(){
