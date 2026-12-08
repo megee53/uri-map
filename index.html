@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261208-12">
+<meta name="app-version" content="20261208-13">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -360,9 +360,19 @@ function showSel(lat,lng,kind,id){
   if(id&&markers.get(id)){ markers.get(id).setMap(null); selId=id; }
   selOv=new kk.CustomOverlay({position:new kk.LatLng(lat,lng),content:el,xAnchor:0.5,yAnchor:1,zIndex:20}); selOv.setMap(map);
 }
-function focusPin(r){
+function focusPin(r,level){
   if(!map||typeof r.lat!=='number') return;
-  map.setLevel(3); map.panTo(new kk.LatLng(r.lat,r.lng));
+  const ll=new kk.LatLng(r.lat,r.lng);
+  map.setLevel(level||3);
+  // 아래 시트(폰)나 오른쪽 패널(PC)에 가리지 않는 자리로 옮겨요
+  try{
+    const pj=map.getProjection(), el=$('map'), W=el.clientWidth, H=el.clientHeight;
+    const wide=innerWidth>=820, top=130;
+    const sheetTop=wide?H:H-Math.min(H*0.78,$('pView').offsetHeight||H*0.55);
+    const wantX=wide?(W-440)/2:W/2, wantY=Math.max(top+40,(top+sheetTop)/2+20);
+    const pt=pj.pointFromCoords(ll);
+    map.panTo(pj.coordsFromPoint(new kk.Point(pt.x+(W/2-wantX),pt.y+(H/2-wantY))));
+  }catch(_){ map.panTo(ll); }
 }
 
 /* ── 카테고리 필터 ── */
@@ -491,7 +501,7 @@ function openView(id, pan, keepScroll, nav){
 }
 $('pView').addEventListener('click', async e=>{
   const z=e.target.closest('[data-z]'); if(z){ $('lbImg').src=z.src; $('lb').classList.remove('hidden'); return; }
-  const cs=e.target.closest('[data-course]'); if(cs&&skipClick){ skipClick=false; return; } if(cs){ openView(cs.dataset.course,false,false,'stay'); return; }
+  const cs=e.target.closest('[data-course]'); if(cs&&skipClick){ skipClick=false; return; } if(cs){ const id=cs.dataset.course; openView(id,false,true,'stay'); const r=rows.find(x=>x.id===id); if(r) setTimeout(()=>focusPin(r,3),0); return; }
   const ed=e.target.closest('[data-edit]'); if(ed){ openForm(ed.dataset.edit); return; }
   const wt=e.target.closest('[data-went]'); if(wt){ openForm(wt.dataset.went); setKind('visited'); $('fDate').value=today(); $('fTitle').textContent='다녀온 곳으로 옮기기'; setMsg('간 날짜와 사진을 넣고 저장하면 다녀온 곳으로 바뀌어요.'); return; }
   const dl=e.target.closest('[data-del]'); if(!dl) return;
