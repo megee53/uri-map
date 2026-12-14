@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261214-23">
+<meta name="app-version" content="20261214-24">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -121,6 +121,14 @@ button{cursor:pointer}
 @media(max-width:819px){body.panel-open .fabs{display:none}}
 .sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 .sheet-head h2{font-size:24px;flex:1}
+.fold{width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.fold svg{transition:transform .25s}
+#pView{transition:max-height .3s ease,padding .3s ease}
+#pView.min{max-height:calc(72px + env(safe-area-inset-bottom))!important;overflow:hidden;padding-top:14px}
+#pView.min .fold svg{transform:rotate(180deg)}
+#pView.min > :not(.sheet-head){visibility:hidden}
+#pView.min .sheet-head h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+@media(min-width:820px){#pView.min{bottom:auto;max-height:72px!important}}
 .x{width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);font-size:20px;line-height:1}
 
 label{display:block;font-size:14px;font-weight:500;margin:12px 0 6px}
@@ -329,7 +337,7 @@ function paint(){
     if(!el.classList.contains('hidden')) el.dataset.sy=el.scrollTop;
     el.classList.toggle('hidden', p!==top);
   }
-  if(top!=='pView') clearCourse();
+  if(top!=='pView'){ clearCourse(); $('pView').classList.remove('min'); }
   if(top!=='pView'&&top!=='pForm') clearSel();
   if(top==='pList' && $('pList').dataset.sy) $('pList').scrollTop=+$('pList').dataset.sy;
   document.body.classList.toggle('panel-open', !!top);
@@ -639,7 +647,7 @@ function openView(id, pan, keepScroll, nav){
     ? `https://map.kakao.com/link/map/${encodeURIComponent(r.name||'장소')},${r.lat},${r.lng}`
     : `https://map.kakao.com/link/search/${encodeURIComponent(r.address||r.name||'')}`;
   const naverLink='https://map.naver.com/p/search/'+encodeURIComponent([r.name,String(r.address||'').split(/\s+/).slice(0,2).join(' ')].filter(Boolean).join(' '));
-  v.innerHTML=`<div class="sheet-head"><h2>${esc(r.name)}${stars(r)}</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+  v.innerHTML=`<div class="sheet-head"><h2 data-fold>${esc(r.name)}${stars(r)}</h2><button type="button" class="fold" data-fold aria-label="${v.classList.contains('min')?'펴기':'접기'}"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="x" data-close aria-label="닫기">×</button></div>
   ${r.kind==='wish'?'<span class="tag">가고 싶은 곳</span>':''}${r.category?`<span class="cat">${esc(r.category)}</span>`:''}
   ${ph.length?`<div class="strip${ph.length>1?' many':''}">${ph.map(p=>`<img src="${esc(photoUrl(p))}" alt="${esc(r.name)} 사진" loading="lazy" data-z>`).join('')}</div>`:''}
   <div class="meta">${hist(r).length?`<span class="vno now">${visitCount(r)}번째 방문 (최근)</span>`:''}${fmt(r.visit_date)?`<span>${esc(fmt(r.visit_date))}</span>`:''}${memoAuthor(r)?`<span>${esc(nameOf(memoAuthor(r)))} 기록</span>`:''}${ph.length>1?`<span>사진 ${ph.length}장, 옆으로 넘겨보기</span>`:''}</div>
@@ -659,6 +667,12 @@ function openView(id, pan, keepScroll, nav){
   if(!keepScroll){ v.scrollTop=0; v.dataset.sy=''; }
   if(nav==='push') go('pView'); else if(nav==='root') go('pView',true); else paint();
 }
+$('pView').addEventListener('click',e=>{
+  const f=e.target.closest('[data-fold]'); if(!f) return;
+  const v=$('pView'); if(f.tagName==='H2'&&!v.classList.contains('min')) return;
+  const on=!v.classList.contains('min'); v.classList.toggle('min',on); v.scrollTop=0;
+  const b=v.querySelector('.fold'); if(b) b.setAttribute('aria-label',on?'펴기':'접기');
+});
 $('pView').addEventListener('click', async e=>{
   const z=e.target.closest('[data-z]'); if(z){ $('lbImg').src=z.src; $('lb').classList.remove('hidden'); return; }
   const cs=e.target.closest('[data-course]'); if(cs&&skipClick){ skipClick=false; return; } if(cs){ const id=cs.dataset.course; openView(id,false,true,'stay'); const r=rows.find(x=>x.id===id); if(r) setTimeout(()=>focusPin(r,null),0); return; }
