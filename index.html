@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261214-38">
+<meta name="app-version" content="20261214-41">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -306,8 +306,18 @@ input:focus,textarea:focus{outline:3px solid rgba(31,99,224,.25);border-color:va
 .login{position:fixed;inset:0;z-index:50;background:var(--red);display:flex;align-items:center;justify-content:center;padding:20px}
 .login form{background:#fff;border-radius:20px;padding:24px;width:100%;max-width:380px}
 .login h1{font-size:32px;color:var(--redd)}
-.lb{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:16px}
-.lb img{max-width:100%;max-height:100%;object-fit:contain}
+.lb{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.94);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.lb-track{display:flex;height:100%;will-change:transform}
+.lb-track.anim{transition:transform .28s ease}
+.lb-slide{flex:0 0 100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 16px 84px}
+.lb-slide img{max-width:100%;max-height:calc(100% - 26px);min-height:0;
+}
+.lb-cnt{margin-top:6px;height:20px;line-height:20px;font-size:13px;color:rgba(255,255,255,.75);letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.lb-slide img{object-fit:contain;-webkit-user-drag:none;pointer-events:none}
+.lb-nav{position:absolute;top:calc(50% - 47px);transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;padding:0}
+.lb-nav.prev{left:10px}.lb-nav.next{right:10px}
+.lb-nav[hidden]{display:none}
+.lb-x{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);width:46px;height:46px;border:0;border-radius:50%;background:rgba(255,255,255,.2);color:#fff;font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
 .toast{position:fixed;z-index:70;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 74px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw}
 </style>
 <script src="config.js?v=20261206"></script>
@@ -437,7 +447,7 @@ input:focus,textarea:focus{outline:3px solid rgba(31,99,224,.25);border-color:va
   </form>
 </div>
 
-<div class="lb hidden" id="lb"><img id="lbImg" alt=""></div>
+<div class="lb hidden" id="lb" role="dialog" aria-label="사진 보기"><div class="lb-track" id="lbTrack"></div><button type="button" class="lb-nav prev" id="lbPrev" aria-label="이전 사진"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="lb-nav next" id="lbNext" aria-label="다음 사진"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="lb-x" id="lbX" aria-label="닫기">×</button></div>
 <div class="dlg hidden" id="dupDlg" role="dialog" aria-modal="true" aria-labelledby="dupT">
   <div class="dlg-box">
     <h3 id="dupT">중복된 장소예요</h3>
@@ -1161,7 +1171,7 @@ document.addEventListener('click',e=>{
   const b=v.querySelector('.fold'); if(b) b.setAttribute('aria-label',on?'펴기':'접기');
 });
 $('pView').addEventListener('click', async e=>{
-  const z=e.target.closest('[data-z]'); if(z){ $('lbImg').src=z.src; $('lb').classList.remove('hidden'); return; }
+  const z=e.target.closest('[data-z]'); if(z){ const sib=[...(z.parentElement.querySelectorAll('img[data-z]'))]; openLb(sib.map(x=>x.src),Math.max(0,sib.indexOf(z))); return; }
   const cs=e.target.closest('[data-course]'); if(cs&&skipClick){ skipClick=false; return; } if(cs){ const id=cs.dataset.course; openView(id,false,true,'stay'); const r=rows.find(x=>x.id===id); if(r) setTimeout(()=>focusPin(r,null),0); return; }
   const ed=e.target.closest('[data-edit]'); if(ed){ openForm(ed.dataset.edit); return; }
   const wt=e.target.closest('[data-went]'); if(wt){ openForm(wt.dataset.went); setKind('visited'); $('fDate').value=today(); $('fTitle').textContent='다녀온 곳으로 옮기기'; setMsg('간 날짜와 사진을 넣고 저장하면 다녀온 곳으로 바뀌어요.'); return; }
@@ -1175,7 +1185,22 @@ $('pView').addEventListener('click', async e=>{
   if(r&&allPhotos(r).length) await sb.storage.from('photos').remove(allPhotos(r));
   back(); toast('삭제했어요.'); load();
 });
-$('lb').addEventListener('click',()=>{ $('lb').classList.add('hidden'); $('lbImg').removeAttribute('src'); });
+/* 사진 크게 보기: 좌우로 밀거나 < > 눌러 넘기기, 아래 × 로 닫기 */
+let lbI=0, lbN=0;
+function lbShow(anim){ const t=$('lbTrack'); t.classList.toggle('anim',!!anim); t.style.transform=`translateX(${-lbI*100}%)`; $('lbPrev').hidden=lbI<=0; $('lbNext').hidden=lbI>=lbN-1; }
+function openLb(srcs,i){ lbN=srcs.length; lbI=i; $('lbTrack').innerHTML=srcs.map((u,k)=>`<div class="lb-slide"><img src="${esc(u)}" alt="">${lbN>1?`<div class="lb-cnt">${k+1} / ${lbN}</div>`:''}</div>`).join(''); lbShow(false); $('lb').classList.remove('hidden'); }
+function closeLb(){ $('lb').classList.add('hidden'); $('lbTrack').innerHTML=''; }
+function lbGo(d){ const n=Math.min(lbN-1,Math.max(0,lbI+d)); lbI=n; lbShow(true); }
+$('lbPrev').addEventListener('click',e=>{ e.stopPropagation(); lbGo(-1); });
+$('lbNext').addEventListener('click',e=>{ e.stopPropagation(); lbGo(1); });
+$('lbX').addEventListener('click',e=>{ e.stopPropagation(); closeLb(); });
+document.addEventListener('keydown',e=>{ if($('lb').classList.contains('hidden')) return; if(e.key==='Escape') closeLb(); else if(e.key==='ArrowLeft') lbGo(-1); else if(e.key==='ArrowRight') lbGo(1); });
+(()=>{ const lb=$('lb'), t=$('lbTrack'); let x0=null,y0=0,dx=0;
+  lb.addEventListener('pointerdown',e=>{ if(e.target.closest('button')) return; x0=e.clientX; y0=e.clientY; dx=0; t.classList.remove('anim'); try{lb.setPointerCapture(e.pointerId);}catch(_){} });
+  lb.addEventListener('pointermove',e=>{ if(x0===null) return; dx=e.clientX-x0; if((lbI===0&&dx>0)||(lbI===lbN-1&&dx<0)) dx/=3; t.style.transform=`translateX(calc(${-lbI*100}% + ${dx}px))`; });
+  const end=()=>{ if(x0===null) return; x0=null; const w=lb.clientWidth||1; if(dx<-Math.min(60,w*.15)&&lbI<lbN-1) lbI++; else if(dx>Math.min(60,w*.15)&&lbI>0) lbI--; lbShow(true); };
+  lb.addEventListener('pointerup',end); lb.addEventListener('pointercancel',end);
+})();
 
 /* ── 입력 폼 ── */
 function setMsg(t,err){ const m=$('fMsg'); m.textContent=t||''; m.className='msg'+(err?' err':''); }
