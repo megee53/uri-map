@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261214-29">
+<meta name="app-version" content="20261214-30">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -49,6 +49,7 @@ button{cursor:pointer}
 .tabs button{flex:1;min-height:42px;white-space:nowrap;border:1.5px solid var(--line);background:#fff;border-radius:10px;font-size:14px;font-weight:500;padding:0 4px}
 .tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .sel{position:relative;pointer-events:none}
+.sel img{pointer-events:auto;cursor:pointer}
 .sel img{position:relative;width:100%;height:100%;display:block;transform-origin:50% 100%;animation:beat 1.4s ease-in-out infinite;filter:drop-shadow(0 6px 6px rgba(0,0,0,.3))}
 .sel .ring{position:absolute;left:50%;bottom:-9px;width:46px;height:18px;margin-left:-23px;border-radius:50%;border:3px solid #e8463a;background:rgba(232,70,58,.15);opacity:0;animation:ring 1.8s ease-out infinite}
 .sel .ring.r2{animation-delay:.9s}
@@ -437,7 +438,7 @@ let map=null, kk=null, geocoder=null, places=null, markers=new Map();
 let rows=[], me=null, channel=null, lastSig='', courseDrag=false, skipClick=false;
 let formKind='visited', tab='visited', wishImg=null, visitImg=null;
 let editing=null, coords=null, items=[], removed=[], armed=null, armT=null;
-let selOv=null, selId=null, selIcons={}, starImgs={}, starIcons={}, clusterer=null, labels=[], meOv=null, anniv='';
+let lastMk=0, selOv=null, selId=null, selIcons={}, starImgs={}, starIcons={}, clusterer=null, labels=[], meOv=null, anniv='';
 let galV=true, galW=false, reads=new Map(), lastUnread=-1;
 const BASE_CATS=['카페','맛집','여행','전시']; let cat='all', formCat='', courseLine=null, courseNums=[];
 
@@ -501,6 +502,7 @@ async function initMap(){
               {width:'48px',height:'48px',lineHeight:'42px',background:'rgba(201,50,42,.94)',border:'3px solid #fff',borderRadius:'50%',color:'#fff',textAlign:'center',fontWeight:'700',fontSize:'16px',boxShadow:'0 3px 10px rgba(0,0,0,.35)'},
               {width:'56px',height:'56px',lineHeight:'50px',background:'rgba(160,30,25,.95)',border:'3px solid #fff',borderRadius:'50%',color:'#fff',textAlign:'center',fontWeight:'700',fontSize:'17px',boxShadow:'0 3px 10px rgba(0,0,0,.35)'}]});
   }
+  if(clusterer) kk.event.addListener(clusterer,'clusterclick',()=>{ lastMk=Date.now(); });
   if(prefs().mapType==='sky'){ $('sky').classList.add('on'); map.setMapTypeId(kk.MapTypeId.HYBRID); }
   kk.event.addListener(map,'zoom_changed',syncLabels);
   drawMarkers(true);
@@ -522,7 +524,7 @@ function drawMarkers(fit){
     const pos=new kk.LatLng(r.lat,r.lng);
     const opt={position:pos,title:String(r.name||'')}; if(r.kind==='wish'&&wishImg){ opt.image=wishImg; opt.zIndex=1; } else { const vc=Math.min(visitCount(r),6); opt.image=(vc>=2&&starImgs[vc])||visitImg||undefined; if(!opt.image) delete opt.image; opt.zIndex=2+Math.min(visitCount(r),6); }
     const mk=new kk.Marker(opt);
-    kk.event.addListener(mk,'click',()=>openView(r.id,false,false,'root'));
+    kk.event.addListener(mk,'click',()=>{ lastMk=Date.now(); openView(r.id,false,false,'root'); });
     if(selId!==r.id) add.push(mk);
     markers.set(r.id,mk); bounds.extend(pos); n++;
     if(showLab){
@@ -552,6 +554,8 @@ function showSel(lat,lng,kind,id){
   const ring=document.createElement('span'); ring.className='ring'; const ring2=document.createElement('span'); ring2.className='ring r2';
   const img=document.createElement('img'); img.src=ic.src; img.alt='';
   el.append(ring,ring2,img);
+  el.addEventListener('click',e=>{ lastMk=Date.now(); e.stopPropagation(); const v=$('pView'); if(v.classList.contains('min')) v.classList.remove('min'); });
+  el.addEventListener('touchstart',()=>{ lastMk=Date.now(); },{passive:true}); el.addEventListener('mousedown',()=>{ lastMk=Date.now(); });
   if(id&&markers.get(id)){ mkHide(markers.get(id)); selId=id; }
   selOv=new kk.CustomOverlay({position:new kk.LatLng(lat,lng),content:el,xAnchor:0.5,yAnchor:1,zIndex:20}); selOv.setMap(map);
 }
@@ -865,7 +869,8 @@ function nearMark(lat,lng){
 function catSearch(code,ll,radius){
   return new Promise(ok=>places.categorySearch(code,(d,st)=>ok(st===kk.services.Status.OK?d:[]),{location:ll,radius,sort:kk.services.SortBy.DISTANCE,size:5}));
 }
-async function onMapTap(ll){
+function onMapTap(ll){ setTimeout(()=>{ if(Date.now()-lastMk<600) return; nearTap(ll); },120); }
+async function nearTap(ll){
   if(!places||courseDrag||topIs('pForm')) return;
   const lv=map.getLevel();
   if(lv>6){ toast('조금 더 확대한 뒤 가게 이름을 눌러주세요.'); return; }
