@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261214-42">
+<meta name="app-version" content="20261214-44">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -582,7 +582,7 @@ function drawMarkers(fit){
     if(typeof r.lat!=='number'||typeof r.lng!=='number') continue;
     if(cat!=='all' && (r.category||'')!==cat) continue;
     const pos=new kk.LatLng(r.lat,r.lng);
-    const opt={position:pos,title:String(r.name||''),clickable:true}; if(r.kind==='wish'&&wishImg){ opt.image=wishImg; opt.zIndex=1; } else { const vc=Math.min(visitCount(r),6); opt.image=(vc>=2&&starImgs[vc])||visitImg||undefined; if(!opt.image) delete opt.image; opt.zIndex=2+Math.min(visitCount(r),6); }
+    const opt={position:pos,title:String(r.name||''),clickable:true}; if(r.kind==='wish'&&wishImg){ opt.image=wishImg; opt.zIndex=1; } else { const vc=Math.min(visitCount(r),5); opt.image=(vc>=2&&starImgs[vc])||visitImg||undefined; if(!opt.image) delete opt.image; opt.zIndex=2+Math.min(visitCount(r),6); }
     const mk=new kk.Marker(opt);
     kk.event.addListener(mk,'click',()=>{ lastMk=Date.now(); openView(r.id,false,false,'root'); });
     if(selId!==r.id) add.push(mk);
@@ -607,7 +607,7 @@ function clearSel(){
 }
 function showSel(lat,lng,kind,id){
   clearSel(); if(!map||typeof lat!=='number'||typeof lng!=='number') return;
-  const rec=id&&rows.find(x=>x.id===id), vc=rec?Math.min(visitCount(rec),6):0;
+  const rec=id&&rows.find(x=>x.id===id), vc=rec?Math.min(visitCount(rec),5):0;
   const ic=(kind!=='wish'&&vc>=2&&starIcons[vc])||selIcons[kind==='wish'?'wish':'visited']||selIcons.visited; if(!ic) return;
   const k=kind==='wish'?1.5:1.2, w=Math.round(ic.w*k), h=Math.round(ic.h*k);
   const el=document.createElement('div'); el.className='sel'+(kind==='wish'?' wish':''); el.style.width=w+'px'; el.style.height=h+'px';
@@ -718,7 +718,7 @@ const memoAuthor=r=>r.memo_by||r.created_by_email;
 const visitCount=r=>r.kind==='wish'?0:1+hist(r).length;
 const allPhotos=r=>[...(r.photos||[]),...hist(r).flatMap(h=>h.photos||[])];
 const STAR='<svg class="star" viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z"/></svg>';
-function stars(r){ const n=visitCount(r); if(n<2) return ''; return `<span class="stars" aria-label="${n}번 방문">${n<=5?STAR.repeat(n):STAR+'<b>×'+n+'</b>'}</span>`; }
+function stars(r){ const n=visitCount(r); if(n<2) return ''; return `<span class="stars" aria-label="${n}번 방문">${STAR.repeat(Math.min(n,5))}</span>`; }
 function newCmt(r){
   if(!me) return '';
   const seen=tms(reads.get(r.id));
@@ -761,7 +761,7 @@ function buildIcons(pin){
   starImgs={}; starIcons={};
   if(IC.visited&&IC.visitStars!==false){
     const sw=Math.round(60*W/46), sh=Math.round(63*W/46);
-    for(let n=2;n<=6;n++){ const src=`pin-visited-${n}.png?v=2`; starImgs[n]=mk(src,sw,sh); starIcons[n]={src,w:sw,h:sh}; }
+    for(let n=2;n<=5;n++){ const src=`pin-visited-${n}.png?v=2`; starImgs[n]=mk(src,sw,sh); starIcons[n]={src,w:sw,h:sh}; }
   }
 }
 function fillSizes(){ const P=prefs(); $('szRed').value=P.red; $('szBlue').value=P.blue; $('szRedV').textContent=P.red; $('szBlueV').textContent=P.blue; }
