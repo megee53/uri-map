@@ -69,3 +69,15 @@ alter table public.visits add column if not exists reply_at timestamptz;
 -- 여러 번 방문 기록 (예전 방문은 history에 최신순으로 쌓여요)
 alter table public.visits add column if not exists history jsonb not null default '[]'::jsonb;
 alter table public.visits add column if not exists memo_by text;
+
+-- 둘이 같이 쓰는 설정 (기념일 등)
+create table if not exists public.app_settings (
+  key text primary key,
+  value jsonb,
+  updated_at timestamptz not null default now()
+);
+grant select, insert, update on public.app_settings to authenticated;
+alter table public.app_settings enable row level security;
+drop policy if exists "members settings" on public.app_settings;
+create policy "members settings" on public.app_settings
+  for all to authenticated using (true) with check (true);
