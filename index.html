@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261214-44">
+<meta name="app-version" content="20261214-45">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1174,7 +1174,7 @@ $('pView').addEventListener('click', async e=>{
   const z=e.target.closest('[data-z]'); if(z){ const sib=[...(z.parentElement.querySelectorAll('img[data-z]'))]; openLb(sib.map(x=>x.src),Math.max(0,sib.indexOf(z))); return; }
   const cs=e.target.closest('[data-course]'); if(cs&&skipClick){ skipClick=false; return; } if(cs){ const id=cs.dataset.course; openView(id,false,true,'stay'); const r=rows.find(x=>x.id===id); if(r) setTimeout(()=>focusPin(r,null),0); return; }
   const ed=e.target.closest('[data-edit]'); if(ed){ openForm(ed.dataset.edit); return; }
-  const wt=e.target.closest('[data-went]'); if(wt){ openForm(wt.dataset.went); setKind('visited'); $('fDate').value=today(); $('fTitle').textContent='다녀온 곳으로 옮기기'; setMsg('간 날짜와 사진을 넣고 저장하면 다녀온 곳으로 바뀌어요.'); return; }
+  const wt=e.target.closest('[data-went]'); if(wt){ openForm(wt.dataset.went); setKind('visited'); $('fDate').value=today(); $('fMemo').value=''; $('fTitle').textContent='다녀온 곳으로 옮기기'; setMsg('간 날짜와 사진을 넣고 저장하면 다녀온 곳으로 바뀌어요.'); return; }
   const dl=e.target.closest('[data-del]'); if(!dl) return;
   const id=dl.dataset.del; clearTimeout(armT);
   if(armed!==id){ armed=id; openView(id,false,true); armT=setTimeout(()=>{armed=null; if($('pView').dataset.id===id) openView(id,false,true);},4000); return; }
@@ -1344,7 +1344,9 @@ $('f').addEventListener('submit',async e=>{
     if(!pos && addr){ setMsg('주소로 위치 찾는 중…'); pos=await geocode(addr); }
     const ids=await uploadItems();
     setMsg('저장하는 중…');
-    const body={name,address:addr||null,lat:pos?pos.lat:null,lng:pos?pos.lng:null,kind:formKind,visit_date:formKind==='wish'?null:($('fDate').value||today()),memo:$('fMemo').value.trim()||null,memo_by:editing?(memoAuthor(rows.find(x=>x.id===editing)||{})||null):(me?me.email:null),category:readCat(),updated_by_email:me?me.email:null,photos:ids,updated_at:new Date().toISOString()};
+    const wasRow=editing&&rows.find(x=>x.id===editing), wentNow=!!(wasRow&&wasRow.kind==='wish'&&formKind!=='wish');
+    const body={name,address:addr||null,lat:pos?pos.lat:null,lng:pos?pos.lng:null,kind:formKind,visit_date:formKind==='wish'?null:($('fDate').value||today()),memo:$('fMemo').value.trim()||null,memo_by:editing&&!wentNow?(memoAuthor(rows.find(x=>x.id===editing)||{})||null):(me?me.email:null),category:readCat(),updated_by_email:me?me.email:null,photos:ids,updated_at:new Date().toISOString()};
+    if(wentNow) Object.assign(body,{comment:null,comment_by:null,comment_at:null,reply:null,reply_at:null});
     let saved;
     if(editing){ const {data,error}=await sb.from('visits').update(body).eq('id',editing).select().single(); if(error) throw error; saved=data; }
     else { const {data,error}=await sb.from('visits').insert({...body,created_by_email:me?me.email:null}).select().single(); if(error) throw error; saved=data; }
@@ -1400,7 +1402,7 @@ async function mergeVisit(d,act){
     const memo=$('fMemo').value.trim(), now=new Date().toISOString(), date=$('fDate').value||today();
     let body;
     if(act==='went'){
-      body={kind:'visited',visit_date:date,memo:memo||d.memo||null,memo_by:me.email,photos:[...ids,...(d.photos||[])],category:readCat()||d.category||null,updated_at:now,updated_by_email:me.email};
+      body={kind:'visited',visit_date:date,memo:memo||null,memo_by:me.email,comment:null,comment_by:null,comment_at:null,reply:null,reply_at:null,photos:[...ids,...(d.photos||[])],category:readCat()||d.category||null,updated_at:now,updated_by_email:me.email};
     } else {
       const entry={visit_date:d.visit_date,memo:d.memo||null,memo_by:memoAuthor(d)||null,photos:d.photos||[],comment:d.comment||null,comment_by:d.comment_by||null,comment_at:d.comment_at||null,reply:d.reply||null,reply_at:d.reply_at||null};
       body={visit_date:date,memo:memo||null,memo_by:me.email,photos:ids,category:readCat()||d.category||null,comment:null,comment_by:null,comment_at:null,reply:null,reply_at:null,history:[entry,...hist(d)],updated_at:now,updated_by_email:me.email};
