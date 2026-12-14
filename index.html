@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261214-30">
+<meta name="app-version" content="20261214-31">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -185,9 +185,9 @@ button{cursor:pointer}
 .acct-btn span{display:inline-block;transition:transform .2s;font-size:20px}
 .fold{width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;flex:none}
 .fold svg{transition:transform .25s}
-#pView,#pList,#pMe{transition:max-height .3s ease,padding .3s ease}
+#pView,#pList,#pMe,#pNear{transition:max-height .3s ease,padding .3s ease}
 .sheet.min{max-height:calc(72px + env(safe-area-inset-bottom))!important;overflow:hidden;padding-top:14px}
-.sheet.min .fold svg{transform:rotate(180deg)}
+.sheet.min .fold:not(.back) svg{transform:rotate(180deg)}
 .sheet.min > :not(.sheet-head){visibility:hidden}
 .sheet.min .sheet-head h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 @media(min-width:820px){.sheet.min{bottom:auto;max-height:72px!important}}
@@ -453,7 +453,7 @@ function paint(){
     el.classList.toggle('hidden', p!==top);
   }
   if(top!=='pView') clearCourse();
-  for(const p of ['pList','pMe','pView']) if(p!==top) $(p).classList.remove('min');
+  for(const p of ['pList','pMe','pView','pNear']) if(p!==top) $(p).classList.remove('min');
   if(top!=='pNear'&&top!=='pForm') clearNear();
   if(top!=='pView'&&top!=='pForm') clearSel();
   if(top==='pList' && $('pList').dataset.sy) $('pList').scrollTop=+$('pList').dataset.sy;
@@ -877,21 +877,21 @@ async function nearTap(ll){
   const radius=Math.min(400,Math.round(15*Math.pow(2,lv-1)));
   const seq=++nearSeq;
   nearMark(ll.getLat(),ll.getLng());
-  const v=$('pNear'); v.innerHTML='<div class="sheet-head"><h2>이 근처 장소</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div><p class="hint">찾는 중…</p>';
+  const v=$('pNear'); v.innerHTML='<div class="sheet-head"><h2 data-fold>이 근처 장소</h2><button type="button" class="fold" data-fold aria-label="접기"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="x" data-close aria-label="닫기">×</button></div><p class="hint">찾는 중…</p>';
   go('pNear',true);
   const res=(await Promise.all(NEAR_CATS.map(([c])=>catSearch(c,ll,radius)))).flat();
   if(seq!==nearSeq) return;
   const seen=new Set(); nearList=res.filter(p=>!seen.has(p.id)&&seen.add(p.id)).sort((a,b)=>(+a.distance)-(+b.distance)).slice(0,8);
   if(!nearList.length){ v.querySelector('.hint').textContent='이 근처에서 찾은 가게가 없어요. 지도를 더 확대해서 가게 이름 위를 눌러보세요.'; return; }
   if(nearList.length===1||(+nearList[0].distance)<=Math.max(12,radius*0.25)&&(+nearList[1]?.distance||1e9)>(+nearList[0].distance)*2) return showNear(0);
-  v.innerHTML='<div class="sheet-head"><h2>이 근처 장소</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div><p class="hint" style="margin:0 0 8px">누른 곳에서 가까운 순서예요.</p><ul class="results" style="margin:0">'+nearList.map((p,i)=>`<li><button type="button" data-near="${i}"><b>${esc(p.place_name)}</b><small>${esc((p.category_name||'').split(' > ').slice(-1)[0])} · ${esc(p.distance)}m</small></button></li>`).join('')+'</ul>';
+  v.innerHTML='<div class="sheet-head"><h2 data-fold>이 근처 장소</h2><button type="button" class="fold" data-fold aria-label="접기"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="x" data-close aria-label="닫기">×</button></div><p class="hint" style="margin:0 0 8px">누른 곳에서 가까운 순서예요.</p><ul class="results" style="margin:0">'+nearList.map((p,i)=>`<li><button type="button" data-near="${i}"><b>${esc(p.place_name)}</b><small>${esc((p.category_name||'').split(' > ').slice(-1)[0])} · ${esc(p.distance)}m</small></button></li>`).join('')+'</ul>';
 }
 function showNear(i){
   const p=nearList[i]; if(!p) return; nearPick=p;
   const addr=p.road_address_name||p.address_name, d=findDup(p.place_name,addr);
   nearMark(+p.y,+p.x);
   const naver='https://map.naver.com/p/search/'+encodeURIComponent([p.place_name,String(addr||'').split(/\s+/).slice(0,2).join(' ')].join(' '));
-  $('pNear').innerHTML=`<div class="sheet-head"><h2>${esc(p.place_name)}</h2>${nearList.length>1?'<button type="button" class="fold" data-nearback aria-label="목록으로"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>':''}<button type="button" class="x" data-close aria-label="닫기">×</button></div>
+  $('pNear').innerHTML=`<div class="sheet-head"><h2 data-fold>${esc(p.place_name)}</h2>${nearList.length>1?'<button type="button" class="fold back" data-nearback aria-label="목록으로"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>':''}<button type="button" class="fold" data-fold aria-label="접기"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="x" data-close aria-label="닫기">×</button></div>
   <span class="cat">${esc((p.category_name||'').split(' > ').slice(-2).join(' · '))}</span>
   <div class="addr">${esc(addr||'')}</div>
   ${d?`<button type="button" class="dup" data-nearopen="${esc(d.id)}" style="margin-top:12px"><b>${d.kind==='wish'?'가고 싶은 곳에 담겨 있어요':'이미 다녀온 곳이에요'}${stars(d)}</b><small>눌러서 기록 보기</small></button>`:''}
@@ -900,7 +900,7 @@ function showNear(i){
 }
 $('pNear').addEventListener('click',e=>{
   const a=e.target.closest('[data-near]'); if(a) return showNear(+a.dataset.near);
-  if(e.target.closest('[data-nearback]')){ nearSeq++; const v=$('pNear'); const L=nearList; v.innerHTML='<div class="sheet-head"><h2>이 근처 장소</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div><ul class="results" style="margin:0">'+L.map((p,i)=>`<li><button type="button" data-near="${i}"><b>${esc(p.place_name)}</b><small>${esc((p.category_name||'').split(' > ').slice(-1)[0])} · ${esc(p.distance)}m</small></button></li>`).join('')+'</ul>'; return; }
+  if(e.target.closest('[data-nearback]')){ nearSeq++; const v=$('pNear'); const L=nearList; v.innerHTML='<div class="sheet-head"><h2 data-fold>이 근처 장소</h2><button type="button" class="fold" data-fold aria-label="접기"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="x" data-close aria-label="닫기">×</button></div><ul class="results" style="margin:0">'+L.map((p,i)=>`<li><button type="button" data-near="${i}"><b>${esc(p.place_name)}</b><small>${esc((p.category_name||'').split(' > ').slice(-1)[0])} · ${esc(p.distance)}m</small></button></li>`).join('')+'</ul>'; return; }
   const o=e.target.closest('[data-nearopen]'); if(o){ clearNear(); return openView(o.dataset.nearopen,true,false,'root'); }
   const ad=e.target.closest('[data-nearadd]'); if(!ad||!nearPick) return;
   const p=nearPick, addr=p.road_address_name||p.address_name;
