@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261214-31">
+<meta name="app-version" content="20261214-33">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -522,7 +522,7 @@ function drawMarkers(fit){
     if(typeof r.lat!=='number'||typeof r.lng!=='number') continue;
     if(cat!=='all' && (r.category||'')!==cat) continue;
     const pos=new kk.LatLng(r.lat,r.lng);
-    const opt={position:pos,title:String(r.name||'')}; if(r.kind==='wish'&&wishImg){ opt.image=wishImg; opt.zIndex=1; } else { const vc=Math.min(visitCount(r),6); opt.image=(vc>=2&&starImgs[vc])||visitImg||undefined; if(!opt.image) delete opt.image; opt.zIndex=2+Math.min(visitCount(r),6); }
+    const opt={position:pos,title:String(r.name||''),clickable:true}; if(r.kind==='wish'&&wishImg){ opt.image=wishImg; opt.zIndex=1; } else { const vc=Math.min(visitCount(r),6); opt.image=(vc>=2&&starImgs[vc])||visitImg||undefined; if(!opt.image) delete opt.image; opt.zIndex=2+Math.min(visitCount(r),6); }
     const mk=new kk.Marker(opt);
     kk.event.addListener(mk,'click',()=>{ lastMk=Date.now(); openView(r.id,false,false,'root'); });
     if(selId!==r.id) add.push(mk);
@@ -692,7 +692,7 @@ function buildIcons(pin){
   const IC=C.ICONS||{}, P=prefs(), kr=lvScale(P.red), kb=lvScale(P.blue);
   const W=Math.round((+IC.width||46)*kr), H=Math.round((+IC.height||44)*kr);
   const WS=+IC.wishScale||0.6, BW=Math.round((+IC.width||46)*WS*kb), BH=Math.round((+IC.height||44)*WS*kb);
-  const mk=(src,w,h)=>{ const m=new kk.MarkerImage(src,new kk.Size(w,h),{offset:new kk.Point(Math.round(w/2),h)}); m.__h=h; return m; };
+  const mk=(src,w,h)=>{ const m=new kk.MarkerImage(src,new kk.Size(w,h),{offset:new kk.Point(Math.round(w/2),h)}); m.__h=h; m.__w=w; return m; };
   const redPin='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(pin.replace('#f29a3d','#e8463a').replace('#c8640a','#a82a20'));
   const orgPin='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(pin);
   visitImg=IC.visited?mk(IC.visited,W,H):null;
@@ -870,7 +870,22 @@ function catSearch(code,ll,radius){
   return new Promise(ok=>places.categorySearch(code,(d,st)=>ok(st===kk.services.Status.OK?d:[]),{location:ll,radius,sort:kk.services.SortBy.DISTANCE,size:5}));
 }
 function onMapTap(ll){ setTimeout(()=>{ if(Date.now()-lastMk<600) return; nearTap(ll); },120); }
+// 누른 자리가 하트 위라면 근처 가게 대신 그 기록을 열어요
+function heartAt(ll){
+  try{
+    const pj=map.getProjection(), pt=pj.containerPointFromCoords(ll); let best=null, bd=1e9;
+    for(const [id,mk] of markers){
+      const r=rows.find(x=>x.id===id); if(!r) continue;
+      if(id!==selId&&mk.getMap&&!mk.getMap()) continue;
+      const img=mk.getImage&&mk.getImage(), w=(img&&img.__w)||46, h=(img&&img.__h)||44;
+      const q=pj.containerPointFromCoords(mk.getPosition());
+      if(pt.x>=q.x-w/2-4&&pt.x<=q.x+w/2+4&&pt.y>=q.y-h-4&&pt.y<=q.y+4){ const d=Math.abs(pt.x-q.x)+Math.abs(pt.y-(q.y-h/2)); if(d<bd){ bd=d; best=id; } }
+    }
+    return best;
+  }catch(_){ return null; }
+}
 async function nearTap(ll){
+  { const hid=heartAt(ll); if(hid){ openView(hid,false,false,'root'); return; } }
   if(!places||courseDrag||topIs('pForm')) return;
   const lv=map.getLevel();
   if(lv>6){ toast('조금 더 확대한 뒤 가게 이름을 눌러주세요.'); return; }
