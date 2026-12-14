@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261214-28">
+<meta name="app-version" content="20261214-29">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -184,12 +184,12 @@ button{cursor:pointer}
 .acct-btn span{display:inline-block;transition:transform .2s;font-size:20px}
 .fold{width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;flex:none}
 .fold svg{transition:transform .25s}
-#pView{transition:max-height .3s ease,padding .3s ease}
-#pView.min{max-height:calc(72px + env(safe-area-inset-bottom))!important;overflow:hidden;padding-top:14px}
-#pView.min .fold svg{transform:rotate(180deg)}
-#pView.min > :not(.sheet-head){visibility:hidden}
-#pView.min .sheet-head h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-@media(min-width:820px){#pView.min{bottom:auto;max-height:72px!important}}
+#pView,#pList,#pMe{transition:max-height .3s ease,padding .3s ease}
+.sheet.min{max-height:calc(72px + env(safe-area-inset-bottom))!important;overflow:hidden;padding-top:14px}
+.sheet.min .fold svg{transform:rotate(180deg)}
+.sheet.min > :not(.sheet-head){visibility:hidden}
+.sheet.min .sheet-head h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+@media(min-width:820px){.sheet.min{bottom:auto;max-height:72px!important}}
 .x{width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);font-size:20px;line-height:1}
 
 label{display:block;font-size:14px;font-weight:500;margin:12px 0 6px}
@@ -319,7 +319,7 @@ input:focus,textarea:focus{outline:3px solid rgba(31,99,224,.25);border-color:va
 
 <!-- 모아보기 -->
 <section class="sheet hidden" id="pList" aria-label="모아보기">
-  <div class="sheet-head"><h2>모아보기 <small id="lCount" style="font-family:'Noto Sans KR';font-size:14px;color:var(--mute)"></small></h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+  <div class="sheet-head"><h2 data-fold>모아보기 <small id="lCount" style="font-family:'Noto Sans KR';font-size:14px;color:var(--mute)"></small></h2><button type="button" class="fold" data-fold aria-label="접기"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="x" data-close aria-label="닫기">×</button></div>
   <div class="tabs"><button type="button" data-tab="visited" class="on">다녀온 곳</button><button type="button" data-tab="wish">가고 싶은 곳</button><button type="button" data-tab="photos">사진만</button><button type="button" data-tab="stats">통계</button></div>
   <input type="search" id="lQ" placeholder="상호명, 주소, 메모로 찾기">
   <div id="lBody"></div>
@@ -327,7 +327,7 @@ input:focus,textarea:focus{outline:3px solid rgba(31,99,224,.25);border-color:va
 
 <!-- 내 정보 -->
 <section class="sheet hidden" id="pMe" aria-label="설정">
-  <div class="sheet-head"><h2>설정</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+  <div class="sheet-head"><h2 data-fold>설정</h2><button type="button" class="fold" data-fold aria-label="접기"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="x" data-close aria-label="닫기">×</button></div>
   <h3 class="set-h">하트 크기</h3>
   <div class="sz">
     <div class="sz-row"><img src="pin-visited.png" alt=""><label for="szRed">다녀온 곳</label><output id="szRedV">3</output></div>
@@ -451,7 +451,8 @@ function paint(){
     if(!el.classList.contains('hidden')) el.dataset.sy=el.scrollTop;
     el.classList.toggle('hidden', p!==top);
   }
-  if(top!=='pView'){ clearCourse(); $('pView').classList.remove('min'); }
+  if(top!=='pView') clearCourse();
+  for(const p of ['pList','pMe','pView']) if(p!==top) $(p).classList.remove('min');
   if(top!=='pNear'&&top!=='pForm') clearNear();
   if(top!=='pView'&&top!=='pForm') clearSel();
   if(top==='pList' && $('pList').dataset.sy) $('pList').scrollTop=+$('pList').dataset.sy;
@@ -1019,9 +1020,9 @@ function openView(id, pan, keepScroll, nav){
   if(!keepScroll){ v.scrollTop=0; v.dataset.sy=''; }
   if(nav==='push') go('pView'); else if(nav==='root') go('pView',true); else paint();
 }
-$('pView').addEventListener('click',e=>{
-  const f=e.target.closest('[data-fold]'); if(!f) return;
-  const v=$('pView'); if(f.tagName==='H2'&&!v.classList.contains('min')) return;
+document.addEventListener('click',e=>{
+  const f=e.target.closest('.sheet [data-fold]'); if(!f) return;
+  const v=f.closest('.sheet'); if(f.tagName==='H2'&&!v.classList.contains('min')) return;
   const on=!v.classList.contains('min'); v.classList.toggle('min',on); v.scrollTop=0;
   const b=v.querySelector('.fold'); if(b) b.setAttribute('aria-label',on?'펴기':'접기');
 });
