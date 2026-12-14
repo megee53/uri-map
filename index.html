@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261214-45">
+<meta name="app-version" content="20261214-47">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -86,8 +86,8 @@ button{cursor:pointer}
 .cc.c0{background:#ffe3e0;color:#c9322a!important}
 .cc.c1{background:#f3857c;color:#fff!important}
 .cc.c2{background:#c9322a;color:#fff!important}
-.star{width:18px;height:18px;vertical-align:-2px;fill:#ffc21a;stroke:#e0a200;stroke-width:1.2;stroke-linejoin:round}
-.stars{display:inline-flex;align-items:center;gap:1px;margin-left:6px;vertical-align:1px}
+.star{width:18px;height:18px;vertical-align:-2px;display:inline-block;object-fit:contain}
+.stars{display:inline-flex;align-items:center;gap:2px;margin-left:6px;vertical-align:1px;position:relative;top:4px}
 .stars b{font:700 13px "Noto Sans KR",sans-serif;color:#c98a00;margin-left:2px}
 .sheet-head h2 .star{width:20px;height:20px}
 .visits{margin-top:14px;display:flex;flex-direction:column;gap:12px}
@@ -717,7 +717,7 @@ const hist=r=>Array.isArray(r.history)?r.history.filter(h=>h&&typeof h==='object
 const memoAuthor=r=>r.memo_by||r.created_by_email;
 const visitCount=r=>r.kind==='wish'?0:1+hist(r).length;
 const allPhotos=r=>[...(r.photos||[]),...hist(r).flatMap(h=>h.photos||[])];
-const STAR='<svg class="star" viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z"/></svg>';
+const STAR='<img class="star" src="star.png?v=1" alt="">';
 function stars(r){ const n=visitCount(r); if(n<2) return ''; return `<span class="stars" aria-label="${n}번 방문">${STAR.repeat(Math.min(n,5))}</span>`; }
 function newCmt(r){
   if(!me) return '';
