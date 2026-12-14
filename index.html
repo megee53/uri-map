@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261214-41">
+<meta name="app-version" content="20261214-42">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -761,7 +761,7 @@ function buildIcons(pin){
   starImgs={}; starIcons={};
   if(IC.visited&&IC.visitStars!==false){
     const sw=Math.round(60*W/46), sh=Math.round(63*W/46);
-    for(let n=2;n<=6;n++){ const src=`pin-visited-${n}.png`; starImgs[n]=mk(src,sw,sh); starIcons[n]={src,w:sw,h:sh}; }
+    for(let n=2;n<=6;n++){ const src=`pin-visited-${n}.png?v=2`; starImgs[n]=mk(src,sw,sh); starIcons[n]={src,w:sw,h:sh}; }
   }
 }
 function fillSizes(){ const P=prefs(); $('szRed').value=P.red; $('szBlue').value=P.blue; $('szRedV').textContent=P.red; $('szBlueV').textContent=P.blue; }
