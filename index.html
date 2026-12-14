@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261214-22">
+<meta name="app-version" content="20261214-23">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -315,7 +315,7 @@ let map=null, kk=null, geocoder=null, places=null, markers=new Map();
 let rows=[], me=null, channel=null, lastSig='', courseDrag=false, skipClick=false;
 let formKind='visited', tab='visited', wishImg=null, visitImg=null;
 let editing=null, coords=null, items=[], removed=[], armed=null, armT=null;
-let selOv=null, selId=null, selIcons={};
+let selOv=null, selId=null, selIcons={}, starImgs={}, starIcons={};
 let galV=true, galW=false, reads=new Map(), lastUnread=-1;
 const BASE_CATS=['카페','맛집','여행','전시']; let cat='all', formCat='', courseLine=null, courseNums=[];
 
@@ -368,6 +368,11 @@ async function initMap(){
   selIcons={visited:{src:IC.visited||redPin,w:IC.visited?W:30,h:IC.visited?H:42},wish:{src:IC.wish||('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(pin)),w:IC.wish?Math.round(W*WS):30,h:IC.wish?Math.round(H*WS):42}};
   if(IC.visited) visitImg=mkImg(IC.visited,1);
   if(IC.wish) wishImg=mkImg(IC.wish,WS);
+  // 여러 번 다녀온 곳: 별 달린 하트 (pin-visited-2.png ~ pin-visited-6.png, 하트 크기는 그대로)
+  if(IC.visited&&IC.visitStars!==false){
+    const sw=Math.round(60*W/46), sh=Math.round(63*W/46);
+    for(let n=2;n<=6;n++){ const src=`pin-visited-${n}.png`; starImgs[n]=new kk.MarkerImage(src,new kk.Size(sw,sh),{offset:new kk.Point(Math.round(sw/2),sh)}); starIcons[n]={src,w:sw,h:sh}; }
+  }
   if(IC.visited||IC.wish){
     const lg=document.querySelector('.legend'), item=(src,color,label)=>src?`<span><img src="${esc(src)}" alt="" style="height:16px;vertical-align:-3px;margin-right:4px">${label}</span>`:`<span><i style="background:${color}"></i>${label}</span>`;
     lg.innerHTML=item(IC.visited,'#2a6df4','다녀온 곳')+item(IC.wish,'#f29a3d','가고 싶은 곳');
@@ -389,7 +394,7 @@ function drawMarkers(fit){
     if(typeof r.lat!=='number'||typeof r.lng!=='number') continue;
     if(cat!=='all' && (r.category||'')!==cat) continue;
     const pos=new kk.LatLng(r.lat,r.lng);
-    const opt={position:pos,title:String(r.name||''),map}; if(r.kind==='wish'&&wishImg){ opt.image=wishImg; opt.zIndex=1; } else { if(visitImg) opt.image=visitImg; opt.zIndex=2; }
+    const opt={position:pos,title:String(r.name||''),map}; if(r.kind==='wish'&&wishImg){ opt.image=wishImg; opt.zIndex=1; } else { const vc=Math.min(visitCount(r),6); opt.image=(vc>=2&&starImgs[vc])||visitImg||undefined; if(!opt.image) delete opt.image; opt.zIndex=2+Math.min(visitCount(r),6); }
     const mk=new kk.Marker(opt);
     kk.event.addListener(mk,'click',()=>openView(r.id,false,false,'root'));
     if(selId===r.id) mk.setMap(null);
@@ -405,7 +410,8 @@ function clearSel(){
 }
 function showSel(lat,lng,kind,id){
   clearSel(); if(!map||typeof lat!=='number'||typeof lng!=='number') return;
-  const ic=selIcons[kind==='wish'?'wish':'visited']||selIcons.visited; if(!ic) return;
+  const rec=id&&rows.find(x=>x.id===id), vc=rec?Math.min(visitCount(rec),6):0;
+  const ic=(kind!=='wish'&&vc>=2&&starIcons[vc])||selIcons[kind==='wish'?'wish':'visited']||selIcons.visited; if(!ic) return;
   const k=kind==='wish'?1.5:1.2, w=Math.round(ic.w*k), h=Math.round(ic.h*k);
   const el=document.createElement('div'); el.className='sel'+(kind==='wish'?' wish':''); el.style.width=w+'px'; el.style.height=h+'px';
   const ring=document.createElement('span'); ring.className='ring'; const ring2=document.createElement('span'); ring2.className='ring r2';
