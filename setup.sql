@@ -65,3 +65,7 @@ alter table public.visits add column if not exists comment_by text;
 alter table public.visits add column if not exists comment_at timestamptz;
 alter table public.visits add column if not exists reply text;
 alter table public.visits add column if not exists reply_at timestamptz;
+
+-- 여러 번 방문 기록 (예전 방문은 history에 최신순으로 쌓여요)
+alter table public.visits add column if not exists history jsonb not null default '[]'::jsonb;
+alter table public.visits add column if not exists memo_by text;
