@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261214-35">
+<meta name="app-version" content="20261214-36">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -180,6 +180,13 @@ button{cursor:pointer}
 .pv .cl{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:rgba(232,70,58,.92);border:3px solid #fff;color:#fff;font:700 14px/1 "Noto Sans KR",sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.35);transition:all .2s}
 .pv .tag2{position:absolute;right:8px;top:8px;font:700 11px "Noto Sans KR",sans-serif;background:rgba(0,0,0,.55);color:#fff;padding:2px 7px;border-radius:7px}
 .mtw{padding:8px 0 4px}
+.stw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stc{position:relative;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:62px;padding:8px 4px;border-radius:12px;background:#fff;box-shadow:0 0 0 1px #eadfda;cursor:pointer}
+.stc input{position:absolute;opacity:0}
+.stc b{font-size:14px}
+.stc small{font-size:11px;color:var(--mute);margin-top:2px}
+.stc:has(input:checked){box-shadow:0 0 0 3px var(--red);background:#fff6f4}
+.stc:has(input:focus-visible){outline:3px solid var(--blue);outline-offset:2px}
 .mtw>span{display:block;font-weight:500;font-size:15px;margin-bottom:8px}
 .mts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .mtc{position:relative;margin:0;display:block;cursor:pointer}
@@ -372,6 +379,14 @@ input:focus,textarea:focus{outline:3px solid rgba(31,99,224,.25);border-color:va
       <div class="sz-scale"><span>1 적게</span><span>3 기본</span><span>5 많이</span></div>
       <div class="pv" id="pvClu" aria-hidden="true"></div>
       <p class="hint" style="margin:2px 0 8px">숫자가 클수록 덜 축소해도 묶이고, 더 넓은 범위의 하트가 하나로 묶여요.</p>
+    </div>
+    <div class="mtw"><span>앱을 열면 보일 위치</span>
+      <div class="stw" role="radiogroup" aria-label="앱을 열면 보일 위치">
+        <label class="stc"><input type="radio" name="st" value="me"><b>내 위치</b><small>지금 있는 곳</small></label>
+        <label class="stc"><input type="radio" name="st" value="last"><b>마지막 위치</b><small>지난번에 보던 곳</small></label>
+        <label class="stc"><input type="radio" name="st" value="fit"><b>전체 기록</b><small>모든 하트가 보이게</small></label>
+      </div>
+      <p class="hint" id="stMsg" style="margin:6px 0 0">'내 위치'는 위치 권한이 필요해요. 위치를 못 찾으면 전체 기록으로 보여줘요.</p>
     </div>
     <div class="mtw"><span>처음 보일 지도</span><div class="mts" role="radiogroup" aria-label="처음 보일 지도"><label class="mtc"><input type="radio" name="mt" value="road"><span class="thumb" id="thRoad"></span><b>일반</b></label><label class="mtc"><input type="radio" name="mt" value="sky"><span class="thumb" id="thSky"></span><b>위성</b></label></div></div>
   </div>
@@ -709,7 +724,7 @@ function updateBadges(){
 /* ── 하트 크기 설정 (1~5, 0.5 단위 / 3이 기본) ── */
 let pinSvg='';
 const lvScale=v=>0.6+(Math.min(5,Math.max(1,+v||3))-1)*0.2;
-function prefs(){ const m=(me&&me.user_metadata)||{}; return {red:+m.heart_red||3, blue:+m.heart_blue||3, labels:m.show_labels!==false, cluOn:m.cluster_on!==false, clu:+m.cluster_lv||3, mapType:m.map_type==='sky'?'sky':'road'}; }
+function prefs(){ const m=(me&&me.user_metadata)||{}; return {red:+m.heart_red||3, blue:+m.heart_blue||3, labels:m.show_labels!==false, cluOn:m.cluster_on!==false, clu:+m.cluster_lv||3, mapType:m.map_type==='sky'?'sky':'road', start:['me','last','fit'].includes(m.start_mode)?m.start_mode:'fit'}; }
 async function savePref(obj){ me.user_metadata={...(me.user_metadata||{}),...obj}; try{ await sb.auth.updateUser({data:obj}); }catch(_){} }
 function buildIcons(pin){
   if(pin) pinSvg=pin; pin=pinSvg;
@@ -783,6 +798,7 @@ let cluT=null;
 function fillSettings(){
   const P=prefs(); $('setLabel').checked=P.labels; $('setClu').checked=P.cluOn; $('szClu').value=P.clu; $('szCluV').textContent=P.clu; $('cluBox').classList.toggle('dim',!P.cluOn);
   for(const r of document.querySelectorAll('input[name=mt]')) r.checked=r.value===P.mapType;
+  for(const r of document.querySelectorAll('input[name=st]')) r.checked=r.value===P.start;
   $('setAnniv').value=anniv||'';
 }
 $('setLabel').addEventListener('change',e=>{ savePref({show_labels:e.target.checked}); drawMarkers(false); renderPreviews(); });
@@ -828,19 +844,32 @@ $('bBackup').addEventListener('click',async()=>{
 });
 
 /* ── 내 위치 ── */
-$('myLoc').addEventListener('click',()=>{
-  if(!navigator.geolocation){ toast('이 기기에서는 위치를 쓸 수 없어요.'); return; }
+function locateMe(quiet,instant){
+  return new Promise(done=>{
+  if(!navigator.geolocation){ if(!quiet) toast('이 기기에서는 위치를 쓸 수 없어요.'); return done(false); }
   $('myLoc').classList.add('on');
   navigator.geolocation.getCurrentPosition(p=>{
-    $('myLoc').classList.remove('on'); if(!map) return;
+    $('myLoc').classList.remove('on'); if(!map) return done(false);
     const ll=new kk.LatLng(p.coords.latitude,p.coords.longitude);
     if(meOv) meOv.setMap(null);
     const el=document.createElement('div'); el.className='me-dot'; el.innerHTML='<span></span><i></i>';
     meOv=new kk.CustomOverlay({position:ll,content:el,xAnchor:.5,yAnchor:.5,zIndex:16}); meOv.setMap(map);
-    if(map.getLevel()>4) map.setLevel(4);
-    smoothPan(ll);
-  },err=>{ $('myLoc').classList.remove('on'); toast(err.code===1?'위치 권한을 허용해 주세요. (브라우저/앱 설정 → 위치)':'지금 위치를 찾지 못했어요. 잠시 뒤 다시 해주세요.'); },{enableHighAccuracy:true,timeout:10000,maximumAge:30000});
-});
+    if(instant){ map.setLevel(4); map.setCenter(ll); } else { if(map.getLevel()>4) map.setLevel(4); smoothPan(ll); }
+    done(true);
+  },err=>{ $('myLoc').classList.remove('on'); if(!quiet) toast(err.code===1?'위치 권한을 허용해 주세요. (브라우저/앱 설정 → 위치)':'지금 위치를 찾지 못했어요. 잠시 뒤 다시 해주세요.'); done(false); },{enableHighAccuracy:true,timeout:quiet?6000:10000,maximumAge:60000});
+  });
+}
+$('myLoc').addEventListener('click',()=>locateMe(false,false));
+// 마지막으로 보던 위치는 이 기기에 기억해 둬요
+let viewT=null;
+function rememberView(){ clearTimeout(viewT); viewT=setTimeout(()=>{ try{ const c=map.getCenter(); localStorage.setItem('lastView',JSON.stringify({lat:c.getLat(),lng:c.getLng(),level:map.getLevel()})); }catch(_){} },800); }
+async function applyStart(){
+  const mode=prefs().start;
+  if(mode==='me'){ const ok=await locateMe(true,true); if(ok) return; toast('위치를 찾지 못해 전체 기록으로 보여드려요.'); }
+  if(mode==='last'){ try{ const v=JSON.parse(localStorage.getItem('lastView')||'null'); if(v&&typeof v.lat==='number'){ map.setLevel(v.level||5); map.setCenter(new kk.LatLng(v.lat,v.lng)); return; } }catch(_){} }
+  drawMarkers(true);
+}
+for(const r of document.querySelectorAll('input[name=st]')) r.addEventListener('change',e=>{ if(!e.target.checked) return; savePref({start_mode:e.target.value}); $('stMsg').textContent=e.target.value==='me'?'다음에 앱을 열면 지금 있는 곳에서 시작해요. 위치 권한을 허용해 주세요.':e.target.value==='last'?'다음에 앱을 열면 마지막으로 보던 곳에서 시작해요.':'다음에 앱을 열면 모든 하트가 보이게 시작해요.'; if(e.target.value==='me') locateMe(true,false); });
 
 /* ── 오늘 어디 갈까? 뽑기 ── */
 let pickTimer=null, pickHit=null;
@@ -1391,7 +1420,7 @@ $('bList').addEventListener('click',()=>{ if(topIs('pList')) return hideAll(); r
 async function start(session){
   me=session.user; $('login').classList.add('hidden');
   if(!map) await initMap();
-  await Promise.all([load(),loadShared()]); drawMarkers(true);
+  await Promise.all([load(),loadShared()]); drawMarkers(false); if(map){ await applyStart(); kk.event.addListener(map,'idle',rememberView); }
   setTimeout(()=>showMemories(false),600);
   if(!channel){
     channel=sb.channel('visits-live').on('postgres_changes',{event:'*',schema:'public',table:'visits'},()=>load()).subscribe();
