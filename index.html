@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="라봉모먼트">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#e8463a">
-<meta name="app-version" content="20261214-49">
+<meta name="app-version" content="20261215-50">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1421,6 +1421,17 @@ $('dupDlg').addEventListener('click',e=>{ if(e.target.id==='dupDlg') closeDup();
 
 /* ── 모아보기 ── */
 let lq='';
+/* 초성 검색: ㅅㅊ → 신촌, 신ㅊ → 신촌 (띄어쓰기 무시) */
+const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const choOf=c=>{ const k=c.charCodeAt(0)-0xAC00; return k>=0&&k<11172?CHO[Math.floor(k/588)]:c; };
+function hasQ(text,q){
+  const t=String(text||'').toLowerCase().replace(/\s+/g,''), Q=q.replace(/\s+/g,'');
+  if(!Q) return true; if(t.includes(Q)) return true;
+  if(![...Q].some(c=>CHO.includes(c))) return false;
+  const T=[...t], A=[...Q];
+  outer: for(let i=0;i+A.length<=T.length;i++){ for(let j=0;j<A.length;j++){ const a=A[j], b=T[i+j]; if(a===b) continue; if(CHO.includes(a)&&choOf(b)===a) continue; continue outer; } return true; }
+  return false;
+}
 const dayOf=r=>r.visit_date||String(r.created_at||'').slice(0,10);
 function monthHead(m){ const [y,mo]=String(m).split('-'); return `<h3 class="month">${y&&mo?esc(y)+'년 '+(+mo)+'월':'날짜 없음'}</h3>`; }
 function card(r){
@@ -1433,7 +1444,7 @@ function renderList(){
   for(const b of document.querySelectorAll('[data-tab]')) b.classList.toggle('on',b.dataset.tab===tab);
   $('lQ').classList.toggle('hidden',tab==='stats');
   if(tab==='stats'){ $('lCount').textContent=''; $('lBody').innerHTML=statsHtml(); return; }
-  const match=r=>(cat==='all'||(r.category||'')===cat)&&(!lq||[r.name,r.address,r.memo,r.category].join(' ').toLowerCase().includes(lq));
+  const match=r=>(cat==='all'||(r.category||'')===cat)&&(!lq||[r.name,r.address,r.memo,r.category].join(' ').toLowerCase().includes(lq)||hasQ(r.name,lq));
   const visited=rows.filter(r=>r.kind!=='wish').sort((a,b)=>String(b.visit_date||'').localeCompare(String(a.visit_date||''))||String(b.created_at).localeCompare(String(a.created_at)));
   const wish=rows.filter(r=>r.kind==='wish').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
   const base=tab==='wish'?wish:tab==='photos'?[...(galV?visited:[]),...(galW?wish:[])].filter(r=>allPhotos(r).length).sort((a,b)=>dayOf(b).localeCompare(dayOf(a))):visited;
